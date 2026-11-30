@@ -114,9 +114,13 @@ NordVPN retired its OpenVPN XOR (obfuscated) servers and XOR support was removed
 - Verify `GROUP=legacy_dedicated_ip` is set
 - Check that NordVPN has dedicated servers in your selected `COUNTRY` — try without `COUNTRY` first
 
+### `Connection reset` in a loop with `openvpn_tcp`
+
+NordVPN stopped serving OpenVPN on TCP 443 on most servers. Images that still default to that port loop on `Connection reset, restarting`. Update to a release that uses ports 1231–1234, or set `PORT=1231`. A `PORT=443` left in your configuration causes the same loop — remove it. See [Technologies](Technologies#ports).
+
 ### Connection fails with PORT set
 
-Some servers don't accept all declared ports. If `PORT` is set and the connection fails, try a different port or remove `PORT` to use the technology's default port.
+Some servers don't accept all declared ports. If `PORT` is set and the connection fails, try a different port or remove `PORT` to use the default ports (1231–1234).
 
 ## Scheduling
 

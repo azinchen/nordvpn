@@ -2,12 +2,12 @@ This container uses OpenVPN exclusively. The `TECHNOLOGY` environment variable s
 
 ## Supported Technologies
 
-| Value | Protocol | Default Port | Requires `GROUP`? |
-|-------|----------|--------------|-------------------|
-| `openvpn_udp` | UDP | 1194 | No |
-| `openvpn_tcp` | TCP | 443 | No |
-| `openvpn_dedicated_udp` | UDP | 1194 | Yes |
-| `openvpn_dedicated_tcp` | TCP | 443 | Yes |
+| Value | Protocol | Default Ports | Requires `GROUP`? |
+|-------|----------|---------------|-------------------|
+| `openvpn_udp` | UDP | 1231–1234 | No |
+| `openvpn_tcp` | TCP | 1231–1234 | No |
+| `openvpn_dedicated_udp` | UDP | 1231–1234 | Yes |
+| `openvpn_dedicated_tcp` | TCP | 1231–1234 | Yes |
 
 The default is `openvpn_udp`.
 
@@ -15,7 +15,7 @@ You can also use the human-readable names from the NordVPN API (e.g., `OpenVPN U
 
 ## Standard OpenVPN (`openvpn_udp` / `openvpn_tcp`)
 
-The default mode. Connects to NordVPN's standard server fleet using a single port (UDP 1194 or TCP 443).
+The default mode. Connects to NordVPN's standard server fleet on ports 1231–1234, the ports in NordVPN's official OpenVPN configuration files.
 
 ```yaml
 environment:
@@ -24,14 +24,20 @@ environment:
 
 UDP is faster (less overhead); TCP is more reliable on restrictive networks that block UDP.
 
-## Custom port selection
+## Ports
 
-Each technology connects on its default port (UDP 1194, TCP 443). To force a different one, set the `PORT` environment variable:
+By default the generated config lists the server on ports **1231, 1232, 1233 and 1234** — for UDP and TCP alike — and OpenVPN picks one at random, falling through to the others if it cannot connect. These are the ports NordVPN publishes in its official `.ovpn` files, and the firewall opens a pinhole for each of them.
+
+> **Changed defaults:** earlier releases used UDP 1194 and TCP 443. NordVPN no longer lists those ports, and TCP 443 is now reset on most servers (it is used by NordWhisper there). If your network only lets specific outbound ports through, allow 1231–1234.
+
+### Custom port selection
+
+To force a single port, set the `PORT` environment variable:
 
 ```yaml
 environment:
   - TECHNOLOGY=openvpn_tcp
-  - PORT=443
+  - PORT=1231
 ```
 
 The port must be one the server actually listens on, otherwise the connection will fail.
