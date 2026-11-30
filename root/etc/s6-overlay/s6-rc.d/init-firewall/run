@@ -42,7 +42,7 @@ if [ -n "$docker_network" ]; then
 
     # Create named chain for VPN Server rules
     # Do not restrict by port here — svc-nordvpn adds per-IP:port rules
-    # into VPN-SERVER at runtime (XOR uses non-standard ports)
+    # into VPN-SERVER at runtime (PORT can override the default port)
     run4 -N VPN-SERVER
     run4 -A OUTPUT -o "$wan_if" -p udp -j VPN-SERVER
     run4 -A OUTPUT -o "$wan_if" -p tcp -j VPN-SERVER

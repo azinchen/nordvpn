@@ -1,5 +1,4 @@
 ARG OPENVPN_VERSION=2.7.9
-ARG OPENVPN_XOR_PATCH_VERSION=2.7.9
 ARG IMAGE_VERSION=N/A
 ARG BUILD_DATE=N/A
 
@@ -48,11 +47,10 @@ RUN echo "**** install security fix packages ****" && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-noarch.tar.xz && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-arch.tar.xz
 
-# OpenVPN XOR builder
+# OpenVPN builder
 FROM alpine:3.24.4 AS openvpn-builder
 
 ARG OPENVPN_VERSION
-ARG OPENVPN_XOR_PATCH_VERSION
 
 WORKDIR /tmp/openvpn
 
@@ -62,7 +60,6 @@ RUN echo "**** install build dependencies ****" && \
         automake=1.18.1-r1 \
         build-base=0.5-r4 \
         curl=8.23.0-r0 \
-        jq=1.8.2-r0 \
         libcap-ng-dev=0.8.5-r2 \
         linux-headers=7.0.0-r1 \
         libnl3-dev=3.11.0-r0 \
@@ -70,22 +67,13 @@ RUN echo "**** install build dependencies ****" && \
         lz4-dev=1.10.0-r1 \
         lzo-dev=2.10-r5 \
         openssl-dev=3.5.9-r1 \
-        patch=2.8.1-r0 \
         && \
     echo "**** download OpenVPN ${OPENVPN_VERSION} source ****" && \
     curl -sSL "https://github.com/OpenVPN/openvpn/archive/refs/tags/v${OPENVPN_VERSION}.tar.gz" \
         -o /tmp/openvpn.tar.gz && \
     mkdir -p /tmp/openvpn && \
     tar xf /tmp/openvpn.tar.gz -C /tmp/openvpn --strip-components=1 && \
-    echo "**** apply Tunnelblick XOR patches ${OPENVPN_XOR_PATCH_VERSION} ****" && \
-    PATCH_URLS=$(curl -sf "https://api.github.com/repos/Tunnelblick/Tunnelblick/contents/third_party/sources/openvpn/openvpn-${OPENVPN_XOR_PATCH_VERSION}/patches" \
-        | jq -r '.[] | select(.name | contains("xorpatch")) | .download_url' | sort) && \
-    [ -n "$PATCH_URLS" ] || { echo "ERROR: No XOR patches found for ${OPENVPN_XOR_PATCH_VERSION}"; exit 1; } && \
-    for url in $PATCH_URLS; do \
-        echo "Applying $(basename "$url")" && \
-        curl -sSL "$url" | patch -p1 || exit 1; \
-    done && \
-    echo "**** build OpenVPN with XOR support ****" && \
+    echo "**** build OpenVPN ****" && \
     autoreconf -ivf && \
     ./configure \
         --prefix=/usr \
@@ -157,8 +145,7 @@ LABEL org.opencontainers.image.authors="Alexander Zinchenko <alexander@zinchenko
       org.opencontainers.image.url="https://github.com/azinchen/nordvpn" \
       org.opencontainers.image.version="${IMAGE_VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
-      com.nordvpn.openvpn.version="${OPENVPN_VERSION}" \
-      com.nordvpn.openvpn.xor="true"
+      com.nordvpn.openvpn.version="${OPENVPN_VERSION}"
 
 ENV S6_CMD_WAIT_FOR_SERVICES_MAXTIME=120000
 

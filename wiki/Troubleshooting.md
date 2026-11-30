@@ -104,24 +104,19 @@ See [VPN Gateway Mode](VPN-Gateway-Mode).
 
 ## Technologies
 
-### No servers found with XOR or Dedicated IP technology
+### `TECHNOLOGY=... is no longer supported` (XOR)
+
+NordVPN retired its OpenVPN XOR (obfuscated) servers and XOR support was removed from this image, so the container stops at startup when an XOR technology is configured. Set `TECHNOLOGY` to `openvpn_udp` or `openvpn_tcp` and remove `GROUP=legacy_obfuscated_servers` and `XOR_KEY`. See [Technologies](Technologies#xor-obfuscation-removed).
+
+### No servers found with Dedicated IP technology
 
 **Check:**
-- Verify `GROUP` is set correctly (`legacy_obfuscated_servers` for XOR, `legacy_dedicated_ip` for Dedicated IP)
-- Check that NordVPN has obfuscated/dedicated servers in your selected `COUNTRY`
-- Not all countries have obfuscated servers — try without `COUNTRY` first
-
-### Connection reset with XOR
-
-The TLS auth key swap happens automatically. If you see `Connection reset`, check the logs for TLS errors. Try the other protocol (`xor_tcp` ↔ `xor_udp`).
-
-### Connection timeout with XOR
-
-Standard OpenVPN uses a single port; XOR uses multiple. Ensure your network allows the required ports (see [Technologies](Technologies#multi-port-behavior)). If all XOR ports are blocked, standard OpenVPN TCP on port 443 may still work since it looks like HTTPS traffic.
+- Verify `GROUP=legacy_dedicated_ip` is set
+- Check that NordVPN has dedicated servers in your selected `COUNTRY` — try without `COUNTRY` first
 
 ### Connection fails with PORT set
 
-Some servers don't accept all declared ports. If `PORT` is set and the connection fails, try a different port or remove `PORT` to let OpenVPN cycle through all available ports automatically.
+Some servers don't accept all declared ports. If `PORT` is set and the connection fails, try a different port or remove `PORT` to use the technology's default port.
 
 ## Scheduling
 

@@ -2,7 +2,7 @@
 
 **OpenVPN client for NordVPN in a Docker container, with a fail-closed kill switch.**
 
-`nordvpn` packages OpenVPN — built from source with the Tunnelblick XOR patches — into a small Alpine-based image that picks a NordVPN server for you and routes other containers' traffic, or downstream subnets, through it. This wiki holds the detailed configuration guides, examples and troubleshooting beyond the [README](https://github.com/azinchen/nordvpn#readme).
+`nordvpn` packages OpenVPN — built from source — into a small Alpine-based image that picks a NordVPN server for you and routes other containers' traffic, or downstream subnets, through it. This wiki holds the detailed configuration guides, examples and troubleshooting beyond the [README](https://github.com/azinchen/nordvpn#readme).
 
 > **Looking for WireGuard?** This has a sibling project, [**azinchen/nordvpn-wg**](https://github.com/azinchen/nordvpn-wg) — the same auto-routing NordVPN container over WireGuard (NordLynx). See its [wiki](https://github.com/azinchen/nordvpn-wg/wiki) for WireGuard-specific guides.
 
@@ -15,7 +15,6 @@
 - **Load Balancing** — Sorts by server load when multiple locations are given ([Server Selection](Server-Selection#selection-behavior))
 - **Access Token** — Pass `TOKEN` and the container fetches the service credentials itself ([FAQ](FAQ#credentials))
 - **Automatic Reconnection** — Periodic server switching and health monitoring ([Automatic Reconnection](Automatic-Reconnection))
-- **XOR Obfuscation** — Built-in XOR patches disguise OpenVPN traffic to bypass DPI ([Technologies](Technologies#xor-obfuscated-openvpn-openvpn_xor_udp--openvpn_xor_tcp))
 - **Kill Switch** — Default-deny firewall blocks all traffic when VPN is down ([Security Model](Security-Model#traffic-control--kill-switch))
 - **Local Network Access** — Allow specific CIDRs with `NETWORK=...` ([Local Network Access](Local-Network-Access))
 - **Custom DNS** — Resolve through the tunnel; override with `DNS=...` ([Custom DNS](Custom-DNS))
@@ -35,7 +34,7 @@
 | Get connected in 5 minutes | **[README — Quick Start](https://github.com/azinchen/nordvpn#-quick-start)** |
 | Copy a complete compose stack | **[Docker Compose Examples](Docker-Compose-Examples)**, **[Docker Run Examples](Docker-Run-Examples)** |
 | Pick countries, cities, groups or a specific server | **[Server Selection](Server-Selection)**, **[Server Groups](Server-Groups)** |
-| Choose UDP / TCP, XOR obfuscation or Dedicated IP | **[Technologies](Technologies)** |
+| Choose UDP / TCP or Dedicated IP | **[Technologies](Technologies)** |
 | Look up names and IDs for `COUNTRY`, `CITY`, `GROUP`, `TECHNOLOGY` | **[Countries](Countries-List)**, **[Cities](Cities-List)**, **[Groups](Groups-List)**, **[Technologies](Technologies-List)** |
 | Reach published ports from your LAN | **[Local Network Access](Local-Network-Access)** |
 | Route other-netns containers or a VPN server through the tunnel | **[VPN Gateway Mode](VPN-Gateway-Mode)** |

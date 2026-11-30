@@ -23,7 +23,6 @@ OpenVPN client docker container that routes other containers' traffic through No
 - **⚖️ Load Balancing** — Sorts by server load when multiple locations are given ([details][wiki-server-behavior])
 - **🔑 Access Token** — Pass `TOKEN` and the container fetches the service credentials itself ([details][wiki-credentials])
 - **🔄 Automatic Reconnection** — Periodic server switching and health monitoring ([details][wiki-reconnect])
-- **🕵️ XOR Obfuscation** — Built-in XOR patches disguise OpenVPN traffic to bypass DPI ([details][wiki-xor])
 - **🛡️ Kill Switch** — Default-deny firewall blocks all traffic when VPN is down ([details][wiki-security])
 - **🏠 Local Network Access** — Allow specific CIDRs with `NETWORK=...` ([details][wiki-network])
 - **🧭 Custom DNS** — Resolve through the tunnel; override with `DNS=...` ([details][wiki-custom-dns])
@@ -114,17 +113,16 @@ Grouped by feature; every variable is one line here — the linked wiki pages ha
 |---|---|---|
 | `COUNTRY` | — | Countries to pick servers from: names, codes, IDs, or specific server hostnames ([list][nordvpn-countries]). |
 | `CITY` | — | Cities: names, IDs, or specific server hostnames ([list][nordvpn-cities]). |
-| `GROUP` | — | Server group, e.g. `legacy_p2p` or `legacy_obfuscated_servers` ([list][nordvpn-groups], [details][wiki-groups]). |
+| `GROUP` | — | Server group, e.g. `legacy_p2p` or `legacy_double_vpn` ([list][nordvpn-groups], [details][wiki-groups]). |
 | `RANDOM_TOP` | `0` | Shuffle the top N servers of the filtered pool before picking one. |
 
 ### OpenVPN connection — [details][wiki-tech]
 
 | Variable | Default | Description |
 |---|---|---|
-| `TECHNOLOGY` | `openvpn_udp` | OpenVPN variant: `openvpn_udp` \| `openvpn_tcp` \| `openvpn_xor_udp` \| `openvpn_xor_tcp` \| `openvpn_dedicated_udp` \| `openvpn_dedicated_tcp`; API names and IDs also accepted ([list][nordvpn-technologies]). |
+| `TECHNOLOGY` | `openvpn_udp` | OpenVPN variant: `openvpn_udp` \| `openvpn_tcp` \| `openvpn_dedicated_udp` \| `openvpn_dedicated_tcp`; API names and IDs also accepted ([list][nordvpn-technologies]). |
 | `PORT` | _(auto)_ | Force a specific port for the VPN connection; must be one the server listens on. |
 | `DNS` | server-pushed | DNS servers written to `resolv.conf`; resolution goes through the tunnel. `off` leaves `resolv.conf` untouched ([details][wiki-custom-dns]). |
-| `XOR_KEY` | NordVPN's built-in key | XOR scramble key for the `openvpn_xor_*` technologies ([details][wiki-xor-key]). |
 | `OPENVPN_OPTS` | — | Extra OpenVPN options, e.g. `--mute-replay-warnings --ping-exit 180` ([details][wiki-openvpn-opts]). |
 
 ### Reconnection and health — [details][wiki-reconnect]
@@ -222,8 +220,6 @@ Check the **[Troubleshooting][wiki-troubleshoot]** and **[FAQ][wiki-faq]** wiki 
 [wiki-gateway-dns]: https://github.com/azinchen/nordvpn/wiki/VPN-Gateway-Mode#client-dns-gateway_dns
 [wiki-ttl]: https://github.com/azinchen/nordvpn/wiki/VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc
 [wiki-tech]: https://github.com/azinchen/nordvpn/wiki/Technologies
-[wiki-xor]: https://github.com/azinchen/nordvpn/wiki/Technologies#xor-obfuscated-openvpn-openvpn_xor_udp--openvpn_xor_tcp
-[wiki-xor-key]: https://github.com/azinchen/nordvpn/wiki/Technologies#xor-key-override
 [wiki-openvpn-opts]: https://github.com/azinchen/nordvpn/wiki/OpenVPN-Options
 [wiki-diagnostics]: https://github.com/azinchen/nordvpn/wiki/Network-Diagnostics-Guide
 [wiki-compose]: https://github.com/azinchen/nordvpn/wiki/Docker-Compose-Examples
@@ -231,4 +227,3 @@ Check the **[Troubleshooting][wiki-troubleshoot]** and **[FAQ][wiki-faq]** wiki 
 [wiki-troubleshoot]: https://github.com/azinchen/nordvpn/wiki/Troubleshooting
 [wiki-faq]: https://github.com/azinchen/nordvpn/wiki/FAQ
 [wiki-platforms]: https://github.com/azinchen/nordvpn/wiki/Supported-Platforms
-

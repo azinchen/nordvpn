@@ -350,6 +350,30 @@ handle_specific_server()
 servers=""
 locations_count=0
 
+# NordVPN retired its OpenVPN XOR (obfuscated) servers and this image no longer
+# builds OpenVPN with the XOR patches, so an XOR technology can never connect.
+# Fail up front with a clear message instead of an empty server list later.
+# Matches the name, identifier or ID from technologies.json, and the raw value
+# too in case NordVPN drops the entries from its API.
+is_xor_technology()
+{
+    input=$1
+    [ -n "$input" ] || return 1
+
+    ident=$(jq -r --arg V "$input" '.[] | select(.name == $V or .identifier == $V or (.id | tostring) == $V) | .identifier' < "/usr/local/share/nordvpn/data/technologies.json" | head -n 1)
+
+    case "$(printf '%s %s' "$ident" "$input" | tr '[:upper:]' '[:lower:]')" in
+        *xor*|*obfuscated*) return 0 ;;
+    esac
+    return 1
+}
+
+if is_xor_technology "$technology"; then
+    log_error "$SCRIPT_NAME" "CRITICAL ERROR: TECHNOLOGY=\"$technology\" is no longer supported - NordVPN retired its OpenVPN XOR (obfuscated) servers and XOR support was removed from this image"
+    log_error "$SCRIPT_NAME" "Set TECHNOLOGY to openvpn_udp or openvpn_tcp and remove GROUP=legacy_obfuscated_servers and XOR_KEY"
+    fail
+fi
+
 # Validate technology and group IDs and build filter strings
 tech_filter=""
 if [ -n "$technology" ]; then
@@ -574,37 +598,9 @@ log "$SCRIPT_NAME" "Configuring VPN settings (IP: $serverip, Protocol: $protocol
 sed -i "s/__PROTOCOL__/$protocol/g" "$build_file"
 sed -i "s/__X509_NAME__/$hostname/g" "$build_file"
 
-# Resolve technology identifier for port and XOR configuration
-tech_ident="$technology"
-_tmp_ident=$(jq -r --arg NAME "$technology" '.[] | select(.name == $NAME) | .identifier' < "/usr/local/share/nordvpn/data/technologies.json")
-[ -n "$_tmp_ident" ] && tech_ident="$_tmp_ident"
-
-# Generate remote lines and scramble config based on technology
+# Generate the remote line (PORT overrides the protocol's default port)
 remotes_tmp="/tmp/ovpn-remotes.tmp"
-if contains_substring "$tech_ident" "xor"; then
-    # XOR obfuscated: scramble + port(s)
-    scramble_line="scramble obfuscate $xor_key"
-    if [ -n "$port" ]; then
-        # User-specified port override
-        printf '%s\n' "remote $serverip $port" > "$remotes_tmp"
-        log "$SCRIPT_NAME" "XOR obfuscation enabled with custom port $port"
-    elif [ "$protocol" = "tcp" ]; then
-        printf '%s\n' \
-            "remote $serverip 20" "remote $serverip 21" \
-            "remote $serverip 80" "remote $serverip 443" \
-            "remote $serverip 465" "remote $serverip 587" \
-            "remote $serverip 993" "remote $serverip 995" > "$remotes_tmp"
-        log "$SCRIPT_NAME" "XOR obfuscation enabled with multiple remote ports"
-    else
-        printf '%s\n' \
-            "remote $serverip 53" "remote $serverip 1194" \
-            "remote $serverip 1198" "remote $serverip 1214" \
-            "remote $serverip 1215" "remote $serverip 1216" \
-            "remote $serverip 2231" > "$remotes_tmp"
-        log "$SCRIPT_NAME" "XOR obfuscation enabled with multiple remote ports"
-    fi
-elif [ "$protocol" = "udp" ]; then
-    scramble_line=""
+if [ "$protocol" = "udp" ]; then
     if [ -n "$port" ]; then
         printf '%s\n' "remote $serverip $port" > "$remotes_tmp"
         log "$SCRIPT_NAME" "Using custom port $port"
@@ -612,7 +608,6 @@ elif [ "$protocol" = "udp" ]; then
         printf '%s\n' "remote $serverip 1194" > "$remotes_tmp"
     fi
 elif [ "$protocol" = "tcp" ]; then
-    scramble_line=""
     if [ -n "$port" ]; then
         printf '%s\n' "remote $serverip $port" > "$remotes_tmp"
         log "$SCRIPT_NAME" "Using custom port $port"
@@ -624,27 +619,10 @@ else
     fail
 fi
 
-# Apply remotes and scramble to config
+# Apply remotes to config
 sed -i '/^__REMOTES__$/r '"$remotes_tmp" "$build_file"
 sed -i '/^__REMOTES__$/d' "$build_file"
 rm -f "$remotes_tmp"
-if [ -n "$scramble_line" ]; then
-    sed -i "s|^__SCRAMBLE__$|$scramble_line|" "$build_file"
-else
-    sed -i '/^__SCRAMBLE__$/d' "$build_file"
-fi
-
-# XOR servers use a different tls-auth key than standard servers
-if contains_substring "$tech_ident" "xor"; then
-    xor_tls_auth="/usr/local/share/nordvpn/data/tls-auth-xor.pem"
-    if [ -f "$xor_tls_auth" ]; then
-        sed -i '/^key-direction/,/<\/tls-auth>/d' "$build_file"
-        cat "$xor_tls_auth" >> "$build_file"
-        log "$SCRIPT_NAME" "Replaced tls-auth key with XOR-specific key"
-    else
-        log_error "$SCRIPT_NAME" "WARNING: XOR tls-auth key file not found at $xor_tls_auth"
-    fi
-fi
 
 # Verify the new config was built before swapping it in
 if [ ! -s "$build_file" ]; then

@@ -20,12 +20,10 @@ The `TECHNOLOGY` variable accepts the following values:
 |-------|-------------|-------------------|
 | `openvpn_udp` | Standard OpenVPN over UDP (default) | No |
 | `openvpn_tcp` | Standard OpenVPN over TCP | No |
-| `openvpn_xor_udp` | Obfuscated OpenVPN over UDP | Yes — `GROUP=legacy_obfuscated_servers` |
-| `openvpn_xor_tcp` | Obfuscated OpenVPN over TCP | Yes — `GROUP=legacy_obfuscated_servers` |
 | `openvpn_dedicated_udp` | Dedicated IP OpenVPN over UDP | Yes — `GROUP=legacy_dedicated_ip` |
 | `openvpn_dedicated_tcp` | Dedicated IP OpenVPN over TCP | Yes — `GROUP=legacy_dedicated_ip` |
 
-> **Note:** Other OpenVPN technologies listed in the NordVPN API (`openvpn_udp_v6`, `openvpn_tcp_v6`, `openvpn_udp_tls_crypt`, `openvpn_tcp_tls_crypt`) have no servers assigned and will not work. Non-OpenVPN technologies (IKEv2, WireGuard, SOCKS, etc.) are not supported by this container.
+> **Note:** Other OpenVPN technologies listed in the NordVPN API (`openvpn_udp_v6`, `openvpn_tcp_v6`, `openvpn_udp_tls_crypt`, `openvpn_tcp_tls_crypt`) have no servers assigned and will not work. The XOR technologies (`openvpn_xor_udp`, `openvpn_xor_tcp`) were retired by NordVPN and are rejected at startup — see [Technologies](Technologies#xor-obfuscation-removed). Non-OpenVPN technologies (IKEv2, WireGuard, SOCKS, etc.) are not supported by this container.
 
 **Q: Can I use port forwarding / access services from the internet?**
 No. NordVPN does not support inbound port forwarding. You can only access services from your LAN by publishing ports on the VPN container and setting `NETWORK` to include your LAN CIDR.
@@ -95,5 +93,3 @@ environment:
 ```
 
 Keep `AES-256-GCM` (and optionally the others) first so the strong cipher is still preferred during negotiation; appending `AES-256-CBC` only suppresses the notice. This is purely cosmetic — the negotiated cipher does not change.
-
-

@@ -6,7 +6,7 @@ Values for the `GROUP` variable — title, identifier, or ID: `-e GROUP="P2P"`
 
 ## Server categories
 
-> XOR obfuscation requires `GROUP=legacy_obfuscated_servers`; Dedicated IP requires `GROUP=legacy_dedicated_ip`. See [Server Groups](Server-Groups).
+> Dedicated IP requires `GROUP=legacy_dedicated_ip`. See [Server Groups](Server-Groups).
 
 | Group | Identifier | ID | Servers |
 |-------|------------|----|---------|

@@ -1,10 +1,10 @@
 _Last updated: 2026-11-29 · 24 technologies (4 supported by this image)_
 
-Values for the `TECHNOLOGY` variable — name, identifier, or ID: `-e TECHNOLOGY=openvpn_xor_udp`
+Values for the `TECHNOLOGY` variable — name, identifier, or ID: `-e TECHNOLOGY=openvpn_tcp`
 
 ## Supported by this image
 
-> XOR and Dedicated IP technologies additionally require the matching `GROUP` — see [Technologies](Technologies).
+> Dedicated IP technologies additionally require the matching `GROUP` — see [Technologies](Technologies).
 
 | Technology | Identifier | ID |
 |------------|------------|----|

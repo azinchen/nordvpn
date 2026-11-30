@@ -8,12 +8,11 @@ cd nordvpn
 docker build -t nordvpn:local .
 ```
 
-The build needs network access: it downloads the OpenVPN source tarball from GitHub, the Tunnelblick XOR patches, the s6-overlay release tarballs and Alpine packages. Build arguments:
+The build needs network access: it downloads the OpenVPN source tarball from GitHub, the s6-overlay release tarballs and Alpine packages. Build arguments:
 
 | ARG | Default | Purpose |
 |---|---|---|
 | `OPENVPN_VERSION` | pinned in Dockerfile | OpenVPN release built from source |
-| `OPENVPN_XOR_PATCH_VERSION` | pinned in Dockerfile | Tunnelblick patch set applied to that source (usually the same version) |
 | `IMAGE_VERSION` / `BUILD_DATE` | `N/A` | Baked into the OCI labels and the startup banner by CI |
 
 The Alpine base (`FROM alpine:X.Y.Z` on every stage) and the s6-overlay release (`ENV PACKAGEVERSION` in the s6 builder stage) are pinned in the Dockerfile and bumped by the maintenance workflow (below).
@@ -33,13 +32,13 @@ The Dockerfile is a four-stage build; only the last stage ends up in the image.
 | Stage | What it does |
 |---|---|
 | `s6-builder` | Downloads the [s6-overlay](https://github.com/just-containers/s6-overlay) release tarballs for the target architecture (`TARGETARCH` / `TARGETVARIANT` are mapped to s6-overlay's names) and unpacks them |
-| `openvpn-builder` | Downloads the OpenVPN `OPENVPN_VERSION` source, applies every `xorpatch` from the Tunnelblick repository for `OPENVPN_XOR_PATCH_VERSION`, builds OpenVPN with iproute2, plugins, LZO and LZ4 support (no PAM plugin) and strips the binary |
+| `openvpn-builder` | Downloads the OpenVPN `OPENVPN_VERSION` source, builds OpenVPN with iproute2, plugins, LZO and LZ4 support (no PAM plugin) and strips the binary |
 | `rootfs-builder` | Copies `root/` into place, fixes permissions, minifies the JSON data files, substitutes `__IMAGE_VERSION__` / `__BUILD_DATE__` in the entrypoint banner and merges the s6-overlay files and the OpenVPN binary |
 | final | `alpine:X.Y.Z` plus the pinned runtime packages (curl, iptables + iptables-legacy, jq, bind-tools, libraries OpenVPN links against), the `nordvpn` system user and the `HEALTHCHECK` instruction; receives the assembled rootfs |
 
-## OpenVPN: built from source, with the XOR patches
+## OpenVPN: built from source
 
-The image does **not** use the Alpine `openvpn` package. It builds OpenVPN from the upstream source with the [Tunnelblick XOR patches](https://github.com/Tunnelblick/Tunnelblick/tree/main/third_party/sources/openvpn), which add the `scramble` option that NordVPN's obfuscated servers require (see [Technologies](Technologies#xor-obfuscated-openvpn-openvpn_xor_udp--openvpn_xor_tcp)). The patch set is fetched for the exact `OPENVPN_XOR_PATCH_VERSION` from the Tunnelblick repository at build time, and the build fails if that version has no patches yet. That is why the OpenVPN bump job tracks **both** upstream OpenVPN and Tunnelblick: a new OpenVPN release is only picked up once the matching patches exist.
+The image does **not** use the Alpine `openvpn` package. It builds the unmodified upstream OpenVPN source, so the OpenVPN version is pinned independently of the Alpine release and the bump job can pick up a new upstream release (including security fixes) as soon as it is published. Earlier releases applied the Tunnelblick XOR patches here; they were dropped when NordVPN retired its obfuscated OpenVPN servers (see [Technologies](Technologies#xor-obfuscation-removed)).
 
 ## Version pinning
 
@@ -49,7 +48,7 @@ Every APK package in the Dockerfile is pinned to an exact version, so builds are
 ./scripts/update-apk-versions.sh Dockerfile
 ```
 
-OpenVPN, the XOR patches, Alpine and s6-overlay are pinned via the `ARG` / `FROM` / `ENV` lines above and bumped by CI.
+OpenVPN, Alpine and s6-overlay are pinned via the `ARG` / `FROM` / `ENV` lines above and bumped by CI.
 
 ## CI workflows
 
@@ -58,7 +57,7 @@ OpenVPN, the XOR patches, Alpine and s6-overlay are pinned via the `ARG` / `FROM
 | `ci-build-deploy` | every push and PR | Build and push. Branches: amd64 only → GHCR, tagged with the branch name. `master`: full platform matrix → GHCR `:dev`. Release tags: full matrix → Docker Hub + GHCR, `:<version>` and `:latest`, then the Docker Hub description is refreshed from the README and the built image is scanned (`security-docker`) |
 | `security-docker` | daily schedule, manual, called by CI | Trivy and Grype scans of the published image (or the just-built tag), results uploaded to the Security tab |
 | `security-comprehensive` | push / PR to `master`, weekly | Super-Linter plus Trivy filesystem and Dockerfile/config scans, results uploaded to the Security tab |
-| `maintenance-updates` | daily schedule, manual | Bot PRs, one per change: server lists in the wiki, `countries.json` / `groups.json` / `technologies.json`, the OpenVPN template, the XOR TLS auth key, the XOR scramble key, the NordVPN API IPs, OpenVPN + XOR patch bump, APK pin refresh, s6-overlay bump, Alpine base bump |
+| `maintenance-updates` | daily schedule, manual | Bot PRs, one per change: server lists in the wiki, `countries.json` / `groups.json` / `technologies.json`, the OpenVPN template, the NordVPN API IPs, OpenVPN bump, APK pin refresh, s6-overlay bump, Alpine base bump |
 | `maintenance-cleanup` | weekly schedule, manual | Prunes old GHCR and Docker Hub tags with [container-registry-pruner](https://github.com/azinchen/container-registry-pruner): release tags older than a year, development tags older than 90 days, keeping the latest per minor version; dry-run by default when run manually |
 | `wiki-publish` | tag push, manual | Mirrors the repository's `wiki/` folder into the GitHub wiki, so the published wiki always matches the latest release |
 
@@ -97,7 +96,7 @@ The format lives at [`.github/RELEASE_TEMPLATE.md`](https://github.com/azinchen/
 - **📥 Pull this release** — the two `docker pull` lines and the multi-arch line;
 - **⬆️ Upgrade notes** — required actions or behavior changes, or "No action required", with deep links into this wiki;
 - **✨ Features / 🐛 Bug Fixes / ♻️ Refactoring / 📖 Documentation / 🌍 Data Updates / 📦 Package Updates / 🔧 CI/CD Updates** — hand-written, user-facing entries with PR references; package security bumps link their CVEs or advisories and say what the package does in this image;
-- **🧩 Component versions** — OpenVPN, OpenVPN XOR patches, Alpine Linux, s6-overlay, read from the Dockerfile at the tag;
+- **🧩 Component versions** — OpenVPN, Alpine Linux, s6-overlay, read from the Dockerfile at the tag;
 - **Contributors** and the **Full Changelog** compare link.
 
 **Generate release notes** ([`.github/release.yml`](https://github.com/azinchen/nordvpn/blob/master/.github/release.yml) categorizes merged PRs by label into the same section titles) can seed the section contents — rewrite the entries in user-facing wording rather than shipping raw PR titles.

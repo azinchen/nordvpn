@@ -62,7 +62,6 @@ Some technologies require a specific `GROUP` to return servers from the API:
 
 | Technology | Required `GROUP` |
 |------------|-----------------|
-| `openvpn_xor_udp` / `openvpn_xor_tcp` | `legacy_obfuscated_servers` |
 | `openvpn_dedicated_udp` / `openvpn_dedicated_tcp` | `legacy_dedicated_ip` |
 
 Without the matching group, the API returns no servers and the connection fails. Standard technologies (`openvpn_udp`, `openvpn_tcp`) work with any group or no group at all.
