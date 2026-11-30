@@ -242,7 +242,7 @@ The `init-firewall` service then:
 ### Phase 3 — svc-nordvpn (per-connection pinhole)
 
 When OpenVPN connects:
-- The VPN server IP/port gets a temporary rule in the `VPN-SERVER` chain
+- The VPN server IP gets a temporary rule in the `VPN-SERVER` chain for each `remote` port (1231–1234 by default, or just `PORT` when set)
 - When the connection drops, `svc-nordvpn/finish` flushes that chain
 
 ## Firewall Chain Structure

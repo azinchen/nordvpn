@@ -598,21 +598,23 @@ log "$SCRIPT_NAME" "Configuring VPN settings (IP: $serverip, Protocol: $protocol
 sed -i "s/__PROTOCOL__/$protocol/g" "$build_file"
 sed -i "s/__X509_NAME__/$hostname/g" "$build_file"
 
-# Generate the remote line (PORT overrides the protocol's default port)
+# Generate the remote line(s). NordVPN serves OpenVPN - UDP and TCP alike - on
+# ports 1231-1234 (the ports in its official .ovpn files); the template's
+# remote-random makes OpenVPN pick one and fall through to the others. The old
+# defaults are gone from those files: TCP 443 is reset on most servers and
+# UDP 1194 is no longer listed. PORT overrides the list with a single port.
+# Keep in sync with the port check in maintenance-updates.yml.
+default_ports="1231 1232 1233 1234"
 remotes_tmp="/tmp/ovpn-remotes.tmp"
-if [ "$protocol" = "udp" ]; then
+if [ "$protocol" = "udp" ] || [ "$protocol" = "tcp" ]; then
     if [ -n "$port" ]; then
         printf '%s\n' "remote $serverip $port" > "$remotes_tmp"
         log "$SCRIPT_NAME" "Using custom port $port"
     else
-        printf '%s\n' "remote $serverip 1194" > "$remotes_tmp"
-    fi
-elif [ "$protocol" = "tcp" ]; then
-    if [ -n "$port" ]; then
-        printf '%s\n' "remote $serverip $port" > "$remotes_tmp"
-        log "$SCRIPT_NAME" "Using custom port $port"
-    else
-        printf '%s\n' "remote $serverip 443" > "$remotes_tmp"
+        : > "$remotes_tmp"
+        for default_port in $default_ports; do
+            printf '%s\n' "remote $serverip $default_port" >> "$remotes_tmp"
+        done
     fi
 else
     log_error "$SCRIPT_NAME" "CRITICAL ERROR: TECHNOLOGY environment variable contains wrong parameter \"$technology\""

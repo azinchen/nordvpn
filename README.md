@@ -121,7 +121,7 @@ Grouped by feature; every variable is one line here — the linked wiki pages ha
 | Variable | Default | Description |
 |---|---|---|
 | `TECHNOLOGY` | `openvpn_udp` | OpenVPN variant: `openvpn_udp` \| `openvpn_tcp` \| `openvpn_dedicated_udp` \| `openvpn_dedicated_tcp`; API names and IDs also accepted ([list][nordvpn-technologies]). |
-| `PORT` | _(auto)_ | Force a specific port for the VPN connection; must be one the server listens on. |
+| `PORT` | `1231`–`1234` | Force a single port for the VPN connection instead of NordVPN's default ports; must be one the server listens on. |
 | `DNS` | server-pushed | DNS servers written to `resolv.conf`; resolution goes through the tunnel. `off` leaves `resolv.conf` untouched ([details][wiki-custom-dns]). |
 | `OPENVPN_OPTS` | — | Extra OpenVPN options, e.g. `--mute-replay-warnings --ping-exit 180` ([details][wiki-openvpn-opts]). |
 
