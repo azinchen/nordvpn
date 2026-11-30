@@ -80,12 +80,12 @@ diffs and name the locations; never a bare "Updated the lists". -->
 
 ### 📦 Package Updates
 
-<!-- OpenVPN + XOR patches / Alpine / s6-overlay / APK pin bumps, one line
+<!-- OpenVPN / Alpine / s6-overlay / APK pin bumps, one line
 per package with the version bump. Security bumps say so, link the upstream
 advisory or changelog, and say what the package does in this image (and
 whether it is build-stage only). Verify every intermediate version when a
 bump spans several, e.g.:
-- Bump OpenVPN 2.7.7 → 2.7.8 and the Tunnelblick XOR patches 2.7.7 → 2.7.8. **Security:** upstream [2.7.8](https://github.com/OpenVPN/openvpn/releases/tag/v2.7.8) fixes CVE-... (#PR)
+- Bump OpenVPN 2.7.7 → 2.7.8. **Security:** upstream [2.7.8](https://github.com/OpenVPN/openvpn/releases/tag/v2.7.8) fixes CVE-... (#PR)
 - Bump Alpine 3.24.2 → 3.24.3. **Security:** the [3.24.3 announcement](https://alpinelinux.org/posts/...) covers ... (#PR)
 - Bump bind-tools 9.20.29-r0 → 9.20.30-r0. **Security:** [BIND 9.20.30](https://downloads.isc.org/isc/bind9/9.20.30/doc/arm/html/notes.html) fixes four CVEs, all in the `named` server; this image ships only the client tools (#PR)
 - Bump curl 8.21.0-r0 → 8.22.0-r0 (#PR)
@@ -101,12 +101,11 @@ collapsing the Dependabot PRs for the same action into one entry, e.g.:
 ### 🧩 Component versions
 
 <!-- From the Dockerfile at the tag: ARG OPENVPN_VERSION,
-ARG OPENVPN_XOR_PATCH_VERSION, FROM alpine:X.Y.Z, s6-builder ENV PACKAGEVERSION. -->
+FROM alpine:X.Y.Z, s6-builder ENV PACKAGEVERSION. -->
 
 | Component | Version |
 |-----------|---------|
 | OpenVPN | A.B.C |
-| OpenVPN XOR patches | A.B.C |
 | Alpine Linux | X.Y.Z |
 | s6-overlay | D.E.F.G |
 

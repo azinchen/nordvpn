@@ -80,10 +80,7 @@ Location: `/usr/local/bin/vpn-config`
 7. Writes selected server's OpenVPN config to disk (atomically, via a temp file)
 8. Publishes the selection as `/run/xt/status.json` for monitoring
 
-For XOR technologies (`openvpn_xor_*`), the script also:
-- Generates multiple `remote` lines from the XOR port list (with `remote-random`)
-- Adds the `scramble obfuscate` directive with the XOR pre-shared key
-- Swaps the `<tls-auth>` block with the XOR-specific key from `tls-auth-xor.pem`
+An XOR technology (`openvpn_xor_*`) is rejected before any of this with a `CRITICAL ERROR` — see [Technologies](Technologies#xor-obfuscation-removed).
 
 ### `svc-nordvpn/run` — OpenVPN launcher
 
@@ -92,7 +89,7 @@ Location: `/etc/s6-overlay/s6-rc.d/svc-nordvpn/run`
 1. In `TOKEN` mode, refreshes the service credentials from the NordVPN API (non-fatal; cached credentials are kept on failure)
 2. Uses the config staged by `vpn-reconnect` if present, otherwise calls `vpn-config`
 3. Extracts VPN server IP/port/protocol from the OVPN file
-4. Adds temporary firewall rules in `VPN-SERVER` chain for every `remote` line (XOR configs have multiple ports)
+4. Adds temporary firewall rules in `VPN-SERVER` chain for every `remote` line
 5. Writes `OPENVPN_OPTS` to a config fragment (`/run/xt/openvpn-extra.conf`) that OpenVPN reads as a second `--config`; when `DNS` is set, appends the pull-filter/dhcp-option lines implementing the [custom DNS override](Custom-DNS). See [OpenVPN Options](OpenVPN-Options#how-openvpn-is-launched)
 6. Launches OpenVPN with auth, management port, and nordvpn group, recording its PID in `/run/xt/openvpn.pid`
 7. Waits for tun0 interface (up to 60 seconds)
@@ -181,9 +178,8 @@ Located in `/usr/local/share/nordvpn/data/`:
 | `groups.json` | Server group definitions |
 | `technologies.json` | VPN technology definitions |
 | `template.ovpn` | Base OpenVPN configuration template |
-| `tls-auth-xor.pem` | XOR-specific TLS pre-shared key (swapped in at runtime for XOR technologies) |
 
-> **Origin of these files:** They are generated from NordVPN's own published material, not maintained by hand. The JSON files (`countries.json`, `groups.json`, `technologies.json`) come from the NordVPN public API (`https://api.nordvpn.com/`), and `template.ovpn` / `tls-auth-xor.pem` are derived from the official OpenVPN configuration files NordVPN distributes (`https://downloads.nordcdn.com/configs/`). The `.ovpn` template keeps NordVPN's settings, embedded CA certificate and `tls-auth` static key, with placeholders (`__PROTOCOL__`, `__REMOTES__`, `__SCRAMBLE__`, `__X509_NAME__`) that `vpn-config` substitutes at runtime. All of these are refreshed automatically by the [`maintenance-updates`](https://github.com/azinchen/nordvpn/actions/workflows/maintenance-updates.yml) GitHub Actions workflow, which opens a pull request when NordVPN changes its certificates, static key, API schema, or recommended options. **Do not edit them by hand** — manual changes are overwritten the next time the workflow runs.
+> **Origin of these files:** They are generated from NordVPN's own published material, not maintained by hand. The JSON files (`countries.json`, `groups.json`, `technologies.json`) come from the NordVPN public API (`https://api.nordvpn.com/`), and `template.ovpn` is derived from the official OpenVPN configuration files NordVPN distributes (`https://downloads.nordcdn.com/configs/`). The `.ovpn` template keeps NordVPN's settings, embedded CA certificate and `tls-auth` static key, with placeholders (`__PROTOCOL__`, `__REMOTES__`, `__X509_NAME__`) that `vpn-config` substitutes at runtime. All of these are refreshed automatically by the [`maintenance-updates`](https://github.com/azinchen/nordvpn/actions/workflows/maintenance-updates.yml) GitHub Actions workflow, which opens a pull request when NordVPN changes its certificates, static key, API schema, or recommended options. **Do not edit them by hand** — manual changes are overwritten the next time the workflow runs.
 
 ## State Files
 
@@ -247,7 +243,6 @@ The `init-firewall` service then:
 
 When OpenVPN connects:
 - The VPN server IP/port gets a temporary rule in the `VPN-SERVER` chain
-- For XOR technologies, multiple rules are added (one per `remote` port — see [Technologies](Technologies#multi-port-behavior) for port lists)
 - When the connection drops, `svc-nordvpn/finish` flushes that chain
 
 ## Firewall Chain Structure

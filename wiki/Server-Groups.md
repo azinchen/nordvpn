@@ -8,7 +8,6 @@ The `GROUP` environment variable filters the NordVPN server fleet by specialty. 
 | P2P | `legacy_p2p` | `openvpn_udp`, `openvpn_tcp` | Most countries |
 | Double VPN | `legacy_double_vpn` | `openvpn_udp`, `openvpn_tcp` | Limited country pairs |
 | Onion Over VPN | `legacy_onion_over_vpn` | `openvpn_udp`, `openvpn_tcp` | Very limited (NL, SE, CH) |
-| Obfuscated Servers | `legacy_obfuscated_servers` | `openvpn_xor_udp`, `openvpn_xor_tcp` | Many countries |
 | Dedicated IP | `legacy_dedicated_ip` | `openvpn_dedicated_udp`, `openvpn_dedicated_tcp` | Subscription-dependent |
 | Anti DDoS | `legacy_anti_ddos` | `openvpn_udp`, `openvpn_tcp` | Limited |
 | Europe | `europe` | `openvpn_udp`, `openvpn_tcp` | Regional |
@@ -110,21 +109,6 @@ environment:
 - Not compatible with P2P traffic
 - Some websites block Tor exit nodes
 
-## Obfuscated Servers (`legacy_obfuscated_servers`)
-
-Servers that support XOR scrambling to disguise OpenVPN traffic, evading deep packet inspection (DPI).
-
-```yaml
-environment:
-  - TECHNOLOGY=openvpn_xor_tcp
-  - GROUP=legacy_obfuscated_servers
-  - COUNTRY=United Kingdom
-```
-
-**Requires** an XOR technology (`openvpn_xor_udp` or `openvpn_xor_tcp`). Standard OpenVPN technologies will return no servers from this group.
-
-See [Technologies](Technologies#xor-obfuscated-openvpn-openvpn_xor_udp--openvpn_xor_tcp) for XOR-specific details including multi-port behavior and custom port selection.
-
 ## Dedicated IP (`legacy_dedicated_ip`)
 
 For NordVPN accounts with the [Dedicated IP add-on](https://nordvpn.com/features/dedicated-ip/). Provides a static IP address assigned exclusively to your account.
@@ -190,7 +174,7 @@ Use when you don't need a specific country — just a region. These work with st
 ### Restrictions
 
 - **One group at a time.** The API accepts a single group filter. You cannot combine `legacy_p2p` with `legacy_double_vpn`, for example.
-- **Technology pairing matters.** Obfuscated and Dedicated groups require their matching technologies. Standard groups work with `openvpn_udp` or `openvpn_tcp`.
+- **Technology pairing matters.** The Dedicated IP group requires its matching technologies. Standard groups work with `openvpn_udp` or `openvpn_tcp`.
 - **Empty results.** If the combination of `GROUP` + `COUNTRY` + `TECHNOLOGY` has no matching servers, the container falls back to default recommended servers (without the group filter).
 
 ## Legacy and Internal Groups
@@ -199,6 +183,7 @@ The NordVPN API also lists groups that are **not useful** for this container:
 
 | Group | Reason |
 |-------|--------|
+| `legacy_obfuscated_servers` (ID 17) | NordVPN retired its OpenVPN XOR servers — no servers left (see [Technologies](Technologies#xor-obfuscation-removed)) |
 | `legacy_ultra_fast_tv` (ID 5) | Legacy streaming group — few or no servers |
 | `legacy_netflix_usa` (ID 13) | Legacy streaming group — few or no servers |
 | `legacy_socks5_proxy` (ID 245) | SOCKS5 protocol — not supported by this container |
