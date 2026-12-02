@@ -66,7 +66,7 @@ RUN echo "**** install build dependencies ****" && \
         libtool=2.6.0-r1 \
         lz4-dev=1.10.0-r1 \
         lzo-dev=2.10-r5 \
-        openssl-dev=3.5.9-r1 \
+        openssl-dev=3.5.10-r0 \
         && \
     echo "**** download OpenVPN ${OPENVPN_VERSION} source ****" && \
     curl -sSL "https://github.com/OpenVPN/openvpn/archive/refs/tags/v${OPENVPN_VERSION}.tar.gz" \
