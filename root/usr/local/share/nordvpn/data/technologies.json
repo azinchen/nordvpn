@@ -190,5 +190,29 @@
     "internal_identifier": "nordwhisper-udp",
     "created_at": "2026-03-20 14:24:49",
     "updated_at": "2026-03-20 14:24:49"
+  },
+  {
+    "id": 57,
+    "name": "ENS Nordlynx",
+    "identifier": "ens_nordlynx",
+    "internal_identifier": "ens-nordlynx",
+    "created_at": "2026-12-02 09:34:58",
+    "updated_at": "2026-12-02 09:34:58"
+  },
+  {
+    "id": 58,
+    "name": "ENS NordWhisper",
+    "identifier": "ens_nordwhisper",
+    "internal_identifier": "ens-nordwhisper",
+    "created_at": "2026-12-02 09:35:22",
+    "updated_at": "2026-12-02 09:35:22"
+  },
+  {
+    "id": 59,
+    "name": "ENS OpenVPN",
+    "identifier": "ens_openvpn",
+    "internal_identifier": "ens-openvpn",
+    "created_at": "2026-12-02 09:35:49",
+    "updated_at": "2026-12-02 09:35:49"
   }
 ]
