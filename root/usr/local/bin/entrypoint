@@ -117,11 +117,6 @@ pick_ipv6_backend()
     [ -n "$_IP6T" ] || { command -v ip6tables-legacy >/dev/null 2>&1 && _IP6T="ip6tables-legacy"; } || true
     [ -n "$_IP6T" ] || { command -v ip6tables >/dev/null 2>&1 && _IP6T="ip6tables"; } || true
 
-    if [ -n "$_IP6T" ]; then
-        log "$SCRIPT_NAME" "Using ip6tables backend: ${_IP6T}"
-    else
-        log "$SCRIPT_NAME" "IPv6 support unavailable"
-    fi
 }
 
 verify_ipv6_backend()
@@ -133,11 +128,88 @@ verify_ipv6_backend()
             _IP6T=""
         fi
     fi
+    # Named only after the check above, so the log never names a backend that does not work
+    if [ -n "$_IP6T" ]; then
+        log "$SCRIPT_NAME" "Using ip6tables backend: ${_IP6T}"
+    else
+        log "$SCRIPT_NAME" "No usable ip6tables backend"
+    fi
+}
+
+# ---- IPv6 without a firewall: fail closed ------------------------------------
+# Some hosts give the container IPv6 but no usable ip6tables (the kernel's
+# ip6_tables module is not loaded and a container cannot load it - seen on
+# 4.4 NAS kernels). The IPv4 kill switch does not cover IPv6, so without
+# ip6tables IPv6 has to be cut off in another way, or it leaves the container
+# directly. Tried in this order; the first one that works is used:
+#   1. the disable_ipv6 sysctl (writable only in privileged containers)
+#   2. a routing policy rule that prohibits every IPv6 route lookup except
+#      the local table (loopback keeps working)
+#   3. removing the IPv6 addresses and routes and adding an unreachable
+#      default route
+# If IPv6 can still leave afterwards, the container stops: no kill switch.
+
+ipv6_enabled()
+{
+    [ -e /proc/sys/net/ipv6/conf/all/disable_ipv6 ] || return 1
+    [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2>/dev/null)" = "0" ]
+}
+
+# True when a packet to a global or to a neighbouring IPv6 address finds a route
+ipv6_can_leave()
+{
+    ip -6 route get 2001:db8::1 >/dev/null 2>&1 && return 0
+    for _dev in $(ip -o link show 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2}'); do
+        ip -6 route get fe80::1 oif "$_dev" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+block_ipv6_without_firewall()
+{
+    [ -z "$_IP6T" ] || return 0
+    if ! ipv6_enabled; then
+        log "$SCRIPT_NAME" "IPv6 is off for this container - no IPv6 firewall needed"
+        return 0
+    fi
+
+    # 1. sysctl
+    for _f in /proc/sys/net/ipv6/conf/all/disable_ipv6 /proc/sys/net/ipv6/conf/default/disable_ipv6; do
+        { echo 1 > "$_f"; } 2>/dev/null || true
+    done
+    if ! ipv6_enabled; then
+        log_warning "$SCRIPT_NAME" "No usable ip6tables on this host: IPv6 switched off for the container (sysctl)"
+        return 0
+    fi
+
+    # 2. policy rule: every lookup after the local table is prohibited, also
+    # for addresses and routes that appear later (router advertisements)
+    ip -6 rule del pref 1 prohibit 2>/dev/null || true
+    if ip -6 rule add pref 1 prohibit 2>/dev/null && ! ipv6_can_leave; then
+        log_warning "$SCRIPT_NAME" "No usable ip6tables on this host: IPv6 blocked for the container with a routing rule"
+        return 0
+    fi
+    ip -6 rule del pref 1 prohibit 2>/dev/null || true
+
+    # 3. no addresses, no routes
+    for _dev in $(ip -o link show 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2}'); do
+        ip -6 addr flush dev "$_dev" 2>/dev/null || true
+    done
+    ip -6 route flush table main 2>/dev/null || true
+    ip -6 route add unreachable default metric 1 2>/dev/null || true
+    if ! ipv6_can_leave; then
+        log_warning "$SCRIPT_NAME" "No usable ip6tables on this host: IPv6 addresses and routes removed from the container"
+        return 0
+    fi
+
+    log_error "$SCRIPT_NAME" "CRITICAL ERROR: this host gives the container IPv6 but no usable ip6tables, and IPv6 could not be blocked - sleeping infinite. Disable IPv6 for the container: --sysctl net.ipv6.conf.all.disable_ipv6=1"
+    sleep infinity
 }
 
 pick_ipv4_backend
 pick_ipv6_backend
 verify_ipv6_backend
+block_ipv6_without_firewall
 
 # If we chose legacy for a family, clear any existing nft rules for that family to avoid mixed stacks
 flush_nft_if_dirty_v4
