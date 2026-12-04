@@ -1,0 +1,26 @@
+name: CI - Scripts
+
+# Tests of the repository's own scripts. They need no secrets and no image.
+
+on:
+  push:
+    branches: [ master ]
+    paths: [ 'scripts/**', '.github/workflows/ci-scripts.yml' ]
+  pull_request:
+    branches: [ master ]
+    paths: [ 'scripts/**', '.github/workflows/ci-scripts.yml' ]
+
+permissions:
+  contents: read
+
+jobs:
+  apk-updater:
+    name: 🧪 Package updater tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Run the tests
+        run: sh scripts/test-update-apk-versions.sh

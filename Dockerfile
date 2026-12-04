@@ -34,7 +34,7 @@ RUN echo "**** install security fix packages ****" && \
         ppc64le)    s6_arch="powerpc64le" ;; \
         riscv64)    s6_arch="riscv64" ;; \
         s390x)      s6_arch="s390x" ;; \
-        *)          s6_arch="x86_64" ;; \
+        *)          echo "Unsupported platform: ${TARGETARCH}${TARGETVARIANT}" >&2; exit 1 ;; \
     esac && \
     echo "Package ${PACKAGE} platform ${PACKAGEPLATFORM} version ${PACKAGEVERSION}" && \
     s6_url_base="https://github.com/${PACKAGE}/releases/download/v${PACKAGEVERSION}" && \
@@ -66,7 +66,7 @@ RUN echo "**** install build dependencies ****" && \
         libtool=2.6.0-r1 \
         lz4-dev=1.10.0-r1 \
         lzo-dev=2.10-r5 \
-        openssl-dev=3.5.9-r1 \
+        openssl-dev=3.5.10-r0 \
         && \
     echo "**** download OpenVPN ${OPENVPN_VERSION} source ****" && \
     curl -sSL "https://github.com/OpenVPN/openvpn/archive/refs/tags/v${OPENVPN_VERSION}.tar.gz" \
@@ -131,6 +131,16 @@ COPY --from=openvpn-builder /tmp/openvpn-binary /rootfs/usr/sbin/openvpn
 
 # Main image
 FROM alpine:3.24.4
+
+# BEGIN base-fixes
+# Security fixes for packages that come with the base image, which stay at the
+# base image's versions until Alpine publishes a new one. The Alpine bump job
+# in maintenance-updates.yml deletes this whole block, markers included: a new
+# base image already contains the fixes. Keep the markers as they are.
+RUN apk --no-cache --no-progress add \
+    libcrypto3=3.5.10-r0 \
+    libssl3=3.5.10-r0
+# END base-fixes
 
 ARG TARGETPLATFORM
 ARG OPENVPN_VERSION
