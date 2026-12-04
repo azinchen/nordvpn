@@ -3,7 +3,7 @@ ARG IMAGE_VERSION=N/A
 ARG BUILD_DATE=N/A
 
 # s6 overlay builder
-FROM alpine:3.24.4 AS s6-builder
+FROM alpine:3.25.0 AS s6-builder
 
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -48,7 +48,7 @@ RUN echo "**** install security fix packages ****" && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-arch.tar.xz
 
 # OpenVPN builder
-FROM alpine:3.24.4 AS openvpn-builder
+FROM alpine:3.25.0 AS openvpn-builder
 
 ARG OPENVPN_VERSION
 
@@ -60,10 +60,10 @@ RUN echo "**** install build dependencies ****" && \
         automake=1.18.1-r1 \
         build-base=0.5-r4 \
         curl=8.23.0-r0 \
-        libcap-ng-dev=0.8.5-r2 \
-        linux-headers=7.0.0-r1 \
-        libnl3-dev=3.11.0-r0 \
-        libtool=2.6.0-r1 \
+        libcap-ng-dev=0.9.6-r0 \
+        linux-headers=7.2.1-r0 \
+        libnl3-dev=3.12.0-r0 \
+        libtool=2.6.2-r1 \
         lz4-dev=1.10.0-r1 \
         lzo-dev=2.10-r5 \
         openssl-dev=3.5.10-r0 \
@@ -89,7 +89,7 @@ RUN echo "**** install build dependencies ****" && \
     cp src/openvpn/openvpn /tmp/openvpn-binary
 
 # rootfs builder
-FROM alpine:3.24.4 AS rootfs-builder
+FROM alpine:3.25.0 AS rootfs-builder
 
 ARG IMAGE_VERSION
 ARG BUILD_DATE
@@ -130,17 +130,7 @@ COPY --from=s6-builder /s6/ /rootfs/
 COPY --from=openvpn-builder /tmp/openvpn-binary /rootfs/usr/sbin/openvpn
 
 # Main image
-FROM alpine:3.24.4
-
-# BEGIN base-fixes
-# Security fixes for packages that come with the base image, which stay at the
-# base image's versions until Alpine publishes a new one. The Alpine bump job
-# in maintenance-updates.yml deletes this whole block, markers included: a new
-# base image already contains the fixes. Keep the markers as they are.
-RUN apk --no-cache --no-progress add \
-    libcrypto3=3.5.10-r0 \
-    libssl3=3.5.10-r0
-# END base-fixes
+FROM alpine:3.25.0
 
 ARG TARGETPLATFORM
 ARG OPENVPN_VERSION
@@ -167,13 +157,13 @@ RUN echo "**** install security fix packages ****" && \
         iptables=1.8.13-r0 \
         iptables-legacy=1.8.13-r0 \
         jq=1.8.2-r0 \
-        shadow=4.20.4-r0 \
-        shadow-login=4.20.4-r0 \
-        libcap-ng=0.8.5-r2 \
-        libnl3=3.11.0-r0 \
+        shadow=4.20.4-r1 \
+        shadow-login=4.20.4-r1 \
+        libcap-ng=0.9.6-r0 \
+        libnl3=3.12.0-r0 \
         lz4-libs=1.10.0-r1 \
         lzo=2.10-r5 \
-        bind-tools=9.20.30-r0 \
+        bind-tools=9.20.30-r1 \
         && \
     echo "**** create process user ****" && \
     addgroup --system --gid 912 nordvpn && \
