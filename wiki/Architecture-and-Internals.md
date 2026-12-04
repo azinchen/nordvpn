@@ -235,7 +235,7 @@ The `init-firewall` service then:
 - Creates a `VPN-SERVER` chain for temporary per-connection rules
 - Adds NordVPN API IP exceptions (TCP/443 only) from `NORDVPNAPI_IP`
 - If `NETWORK` is set, adds static routes and bidirectional allow rules for those CIDRs
-- If `TTL_SET` / `TTL_INC` are set, adds the mangle rules that rewrite the TTL of traffic leaving via tun0 / arriving on eth0. Fatal on an invalid value or a rule the kernel refuses. See [TTL Tuning](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc)
+- If `TTL_SET` / `TTL_INC` are set, adds the mangle rules that rewrite the TTL of traffic leaving via tun0 / arriving on eth0. Fatal on an invalid value; a rule the kernel refuses (no TTL target) is skipped with a warning. See [TTL Tuning](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc)
 - If `FORWARD_FROM` is set, opens `FORWARD` for those CIDRs towards tun0 (plus the `ESTABLISHED,RELATED` return rule). Nothing else is forwarded, so with the tunnel down nothing leaks. See [VPN Gateway Mode](VPN-Gateway-Mode)
 - If `GATEWAY_DNS` is not `off` (and `FORWARD_FROM` is set), adds the port-53 `PREROUTING` rules for the gateway clients: a jump into the `GATEWAY-DNS` chain (`redirect`), `REDIRECT` to this container (`local`) or `DNAT` to `GATEWAY_DNS_SERVER` (`forward`). In `forward` mode it also probes the `GATEWAY_DNS_SERVER` candidates and uses the first that answers, opens the eth0→eth0 hairpin in `FORWARD`, masquerades towards the resolver and pins a host route. An invalid mode is fatal. See [Client DNS](VPN-Gateway-Mode#client-dns-gateway_dns)
 

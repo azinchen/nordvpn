@@ -144,7 +144,8 @@ Notes:
 - `TTL_INC` only matters for forwarded traffic. Without `FORWARD_FROM` nothing is forwarded, so it is ignored with a warning.
 - Only the **inner** packet is rewritten. The encrypted OpenVPN packet on `eth0` carries the container's own TTL, so this changes what the VPN exit and the destination see, not what your ISP sees.
 - IPv4 only: IPv6 is dropped and never forwarded by this image, so there is no hop-limit rule.
-- Must be an integer `1`–`255`. An invalid value, or a rule the kernel refuses (the `xt_TTL` target is loaded on demand from the host kernel), **stops the container** with a `CRITICAL ERROR` log line rather than silently running with the topology exposed.
+- Must be an integer `1`–`255`. An invalid value **stops the container** with a `CRITICAL ERROR` log line rather than silently running with the topology exposed.
+- Needs the kernel's TTL target (`xt_HL`, kernel option `NETFILTER_XT_TARGET_HL`), loaded on demand from the **host** kernel; a container cannot add it. Some vendor kernels are built without it — Synology's 4.4 kernel is one. There the option is skipped: the log says `[WARNING] TTL_SET=64 is not available: the host kernel cannot rewrite the TTL ...`, and the container connects and works without the rewrite, so the hops stay visible in a client trace. The kill switch does not depend on these rules.
 - The rules are installed once at boot and match interfaces by name, so they survive reconnects and server switches untouched.
 
 Inspect them live:

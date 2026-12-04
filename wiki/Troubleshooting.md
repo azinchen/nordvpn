@@ -171,6 +171,7 @@ Key log messages:
 | `[VPN-RECONNECT] Starting VPN reconnection` | Service restarting |
 | `[INIT-CREATEAUTH] CRITICAL ERROR: Could not fetch service credentials with TOKEN` | `TOKEN` is invalid or expired — generate a new one |
 | `[INIT-FIREWALL] CRITICAL ERROR: ...` | Invalid `GATEWAY_DNS`, `TTL_SET` or `TTL_INC` value; the container sleeps instead of starting |
+| `[INIT-FIREWALL] [WARNING] TTL_SET=... is not available: the host kernel cannot rewrite the TTL` | The host kernel has no TTL target (e.g. Synology 4.4); `TTL_SET` / `TTL_INC` is skipped, the container connects without it |
 | `[SERVICE-NORDVPN] Using pre-selected config staged by reconnect` | Normal during a rotation — the new server was chosen while the old tunnel was still up |
 
 ### Inspecting the Container
