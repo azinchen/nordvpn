@@ -68,14 +68,14 @@ The script has its own tests, `scripts/test-update-apk-versions.sh`: they build 
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci-build-deploy` | every push and PR | Build and push. Branches: amd64 only → GHCR, tagged with the branch name. `master`: full platform matrix → GHCR `:dev`. Release tags: full matrix → Docker Hub + GHCR, `:<version>` and `:latest`, then the Docker Hub description is refreshed from the README and the built image is scanned (`security-docker`) |
+| `ci-build-deploy` | every push and PR | Build and push. Branches: amd64 only → GHCR, tagged with the branch name. `main`: full platform matrix → GHCR `:dev`. Release tags: full matrix → Docker Hub + GHCR, `:<version>` and `:latest`, then the Docker Hub description is refreshed from the README and the built image is scanned (`security-docker`) |
 | `security-docker` | daily schedule, manual, called by CI | Trivy and Grype scans of the published image (or the just-built tag), results uploaded to the Security tab |
-| `security-comprehensive` | push / PR to `master`, weekly | Super-Linter plus Trivy filesystem and Dockerfile/config scans, results uploaded to the Security tab |
+| `security-comprehensive` | push / PR to `main`, weekly | Super-Linter plus Trivy filesystem and Dockerfile/config scans, results uploaded to the Security tab |
 | `maintenance-updates` | daily schedule, manual | Bot PRs, one per change: server lists in the wiki, `countries.json` / `groups.json` / `technologies.json`, the OpenVPN template, the NordVPN API IPs, OpenVPN bump, APK pin refresh, s6-overlay bump, Alpine base bump |
 | `maintenance-cleanup` | weekly schedule, manual | Prunes old GHCR and Docker Hub tags with [container-registry-pruner](https://github.com/azinchen/container-registry-pruner): release tags older than a year, development tags older than 90 days, keeping the latest per minor version; dry-run by default when run manually |
 | `wiki-publish` | tag push, manual | Mirrors the repository's `wiki/` folder into the GitHub wiki, so the published wiki always matches the latest release |
 
-Dependabot keeps the GitHub Actions versions current with weekly PRs. Platform matrix for `master` and releases: `linux/386, linux/amd64, linux/arm/v6, linux/arm/v7, linux/arm64`.
+Dependabot keeps the GitHub Actions versions current with weekly PRs. Platform matrix for `main` and releases: `linux/386, linux/amd64, linux/arm/v6, linux/arm/v7, linux/arm64`.
 
 ### Bot PR labels
 
@@ -87,7 +87,7 @@ The maintenance workflow labels its PRs so release notes can be generated from t
 |---|---|
 | `latest` | Latest release (Docker Hub + GHCR) |
 | `7.4.0` | A specific release — the git tag without its `v` prefix |
-| `dev` | Current `master` branch, full platform matrix (GHCR only) |
+| `dev` | Current `main` branch, full platform matrix (GHCR only) |
 | `<branch>` | Development branch build, amd64 only (GHCR only); `/` in the branch name becomes `-` |
 
 ## Releases
@@ -98,13 +98,13 @@ Releases are tagged **`vX.Y.Z`** (semantic versioning; the Docker tag drops the 
 
 ### Cutting a release
 
-1. Make sure `master` is green and the bot PRs you want included are merged.
-2. Create the GitHub release for the new tag on `master` (`gh release create vX.Y.Z --target <sha> --title vX.Y.Z --notes-file notes.md`, or the web UI). Pushing the tag triggers CI: the full platform matrix is built and pushed as `:X.Y.Z` and `:latest` to Docker Hub and GHCR, the image is scanned, and the wiki is published.
+1. Make sure `main` is green and the bot PRs you want included are merged.
+2. Create the GitHub release for the new tag on `main` (`gh release create vX.Y.Z --target <sha> --title vX.Y.Z --notes-file notes.md`, or the web UI). Pushing the tag triggers CI: the full platform matrix is built and pushed as `:X.Y.Z` and `:latest` to Docker Hub and GHCR, the image is scanned, and the wiki is published.
 3. Fill the release description using the format below.
 
 ### Release description format
 
-The format lives at [`.github/RELEASE_TEMPLATE.md`](https://github.com/azinchen/nordvpn/blob/master/.github/RELEASE_TEMPLATE.md). Structure:
+The format lives at [`.github/RELEASE_TEMPLATE.md`](https://github.com/azinchen/nordvpn/blob/main/.github/RELEASE_TEMPLATE.md). Structure:
 
 - a one-or-two-sentence summary of why to upgrade — security updates lead with **"Security update — upgrading is recommended."**, and server-list changes name the added or removed locations;
 - **📥 Pull this release** — the two `docker pull` lines and the multi-arch line;
@@ -113,4 +113,4 @@ The format lives at [`.github/RELEASE_TEMPLATE.md`](https://github.com/azinchen/
 - **🧩 Component versions** — OpenVPN, Alpine Linux, s6-overlay, read from the Dockerfile at the tag;
 - **Contributors** and the **Full Changelog** compare link.
 
-**Generate release notes** ([`.github/release.yml`](https://github.com/azinchen/nordvpn/blob/master/.github/release.yml) categorizes merged PRs by label into the same section titles) can seed the section contents — rewrite the entries in user-facing wording rather than shipping raw PR titles.
+**Generate release notes** ([`.github/release.yml`](https://github.com/azinchen/nordvpn/blob/main/.github/release.yml) categorizes merged PRs by label into the same section titles) can seed the section contents — rewrite the entries in user-facing wording rather than shipping raw PR titles.
