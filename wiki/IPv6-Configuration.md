@@ -1,4 +1,17 @@
-This image **applies an IPv6 firewall** (when `ip6tables` is available and IPv6 is enabled): `INPUT`/`FORWARD`/`OUTPUT` default to `DROP`. It does **not** change IPv6 sysctls from inside the container (many environments mount `/proc/sys` read-only).
+This image **applies an IPv6 firewall** when `ip6tables` works in the container: `INPUT`/`FORWARD`/`OUTPUT` default to `DROP`, with no exceptions. IPv6 is never routed through the tunnel.
+
+## Hosts without a usable `ip6tables`
+
+On some hosts the container gets IPv6 but `ip6tables` cannot work in it: the kernel's `ip6_tables` module is not loaded and a container cannot load it (seen on NAS units with 4.4 kernels). The IPv4 kill switch does not cover IPv6, so the container cuts IPv6 off in another way at start. The first method that works is used:
+
+| Method | Log line | Needs |
+|--------|----------|-------|
+| `disable_ipv6` sysctl | `IPv6 switched off for the container (sysctl)` | a writable `/proc/sys` (privileged containers) |
+| Routing policy rule that prohibits every IPv6 lookup except the local table | `IPv6 blocked for the container with a routing rule` | `NET_ADMIN` (always present) |
+| Removing the IPv6 addresses and routes | `IPv6 addresses and routes removed from the container` | `NET_ADMIN` |
+
+Loopback (`::1`) keeps working. If none of them works while IPv6 is enabled, the container logs a `CRITICAL ERROR` and stops before anything connects. The options below remove IPv6 before the container starts and are still the cleanest setup.
+
 
 If your Docker runtime assigns IPv6 addresses and you want to avoid IPv6 leaks, choose **one** of the following options.
 
@@ -45,4 +58,4 @@ ip -6 addr show dev eth0          # should show "Device not found" or no inet6 l
 ip6tables -S 2>/dev/null || true  # may be empty/unavailable
 ```
 
-> **Note:** If your environment leaves IPv6 **enabled**, IPv6 traffic may bypass the IPv4 firewall. Use one of the options above to disable IPv6 at runtime.
+> **Note:** Containers that share this container's network (`--net=container:vpn`) are covered by the same firewall or, on hosts without `ip6tables`, by the same block.

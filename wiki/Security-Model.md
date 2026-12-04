@@ -8,7 +8,7 @@ This page describes the container's firewall behavior, kill switch, and network 
 - **Container routing:** Containers using `network_mode: "service:vpn"` share the VPN container's network namespace and inherit these policies.
 - **Inbound (local/LAN only):** No connections from the host or LAN reach the stack **unless you publish ports on the VPN container**. **Public inbound via NordVPN is not supported** (no port forwarding).
 - **Gateway forwarding:** [`FORWARD_FROM`](VPN-Gateway-Mode) subnets may route **out through the tunnel** only — the `FORWARD` rules are bound to `tun0`, so nothing is forwarded while the tunnel is down. `GATEWAY_DNS=forward` is the one deliberate exception: it reaches the resolver in `GATEWAY_DNS_SERVER` directly over the uplink.
-- **IPv6:** `ip6tables` policies are `DROP` with no exceptions; IPv6 is never routed through the tunnel. See [IPv6 Configuration](IPv6-Configuration).
+- **IPv6:** `ip6tables` policies are `DROP` with no exceptions; IPv6 is never routed through the tunnel. On a host where `ip6tables` cannot work, IPv6 is cut off for the container instead (or the container stops). See [IPv6 Configuration](IPv6-Configuration).
 
 ## Network Access Control (Exceptions)
 
