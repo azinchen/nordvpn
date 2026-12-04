@@ -949,25 +949,64 @@ jobs:
         id: get-alpine
         shell: bash
         run: |
-          echo "Fetching latest Alpine tags from Docker Hub..."
-          # Fetch tags and select the highest semantic version (major.minor.patch)
-          TAGS=$(curl -s 'https://registry.hub.docker.com/v2/repositories/library/alpine/tags?page_size=200' \
-            | jq -r '.results[].name' \
-            | grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' \
-            | sed -E 's/^([0-9]+\.[0-9]+)$/\1.0/' \
-            | sort -V)
+          # The platforms the image is built for, from the build workflow. A new
+          # Alpine tag appears on Docker Hub one architecture at a time; bumping
+          # before all of ours are there breaks the build for the missing ones.
+          PLATFORMS=$(sed -n -E 's/^[[:space:]]+PLATFORMS:[[:space:]]*"([^"]+)".*/\1/p' .github/workflows/ci-build-deploy.yml | head -n1)
+          if [ -z "$PLATFORMS" ]; then
+            echo "Could not read PLATFORMS from .github/workflows/ci-build-deploy.yml" >&2
+            exit 1
+          fi
+          echo "Build platforms: $PLATFORMS"
 
-          if [ -z "$TAGS" ]; then
+          echo "Fetching Alpine tags from Docker Hub..."
+          if ! TAGS_JSON=$(curl -fsS --retry 3 'https://registry.hub.docker.com/v2/repositories/library/alpine/tags?page_size=100'); then
             echo "Failed to fetch Alpine tags" >&2
             exit 1
           fi
 
-          LATEST=$(echo "$TAGS" | tail -n1)
-          echo "Latest Alpine version: $LATEST"
+          # One line per release tag: "<version> <platforms it has>", e.g.
+          # "3.25.0 linux/386 linux/amd64 linux/arm linux/arm/v6 ...". An image
+          # with a variant is listed with and without it (linux/arm64/v8 also
+          # counts as linux/arm64).
+          TAGS=$(echo "$TAGS_JSON" | jq -r '
+            .results[]
+            | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
+            | .name + " " + ([.images[]
+                | (.os + "/" + .architecture) as $p
+                | $p, (if (.variant // "") != "" then $p + "/" + .variant else empty end)]
+                | unique | join(" "))' | sort -V)
 
-          # Capture current version from Dockerfile before change
+          if [ -z "$TAGS" ]; then
+            echo "No Alpine release tags found" >&2
+            exit 1
+          fi
+
           CURRENT=$(grep -E '^FROM[[:space:]]+alpine:' Dockerfile | head -n1 | sed -E 's/.*alpine:([^[:space:]]+).*/\1/')
           echo "Current Alpine version in Dockerfile: $CURRENT"
+
+          # The highest version above the current one that has an image for
+          # every build platform. Never a step back: with nothing newer and
+          # complete, the Dockerfile stays as it is.
+          LATEST="$CURRENT"
+          while read -r tag have; do
+            [ "$tag" != "$CURRENT" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$tag" | sort -V | tail -n1)" = "$tag" ] || continue
+            missing=""
+            for p in ${PLATFORMS//,/ }; do
+              case " $have " in *" $p "*) ;; *) missing="$missing $p" ;; esac
+            done
+            if [ -z "$missing" ]; then
+              LATEST="$tag"
+            else
+              echo "Alpine $tag is not on Docker Hub yet for:$missing"
+            fi
+          done <<< "$TAGS"
+
+          if [ "$LATEST" = "$CURRENT" ]; then
+            echo "No newer Alpine version is available for every build platform; staying on $CURRENT"
+          else
+            echo "Newer Alpine version available for every build platform: $LATEST"
+          fi
 
           echo "latest=$LATEST" >> $GITHUB_OUTPUT
           echo "current=$CURRENT" >> $GITHUB_OUTPUT
@@ -1012,6 +1051,7 @@ jobs:
             **File**: `Dockerfile`
             **Date**: ${{ env.update_date }}
             **Source**: Docker Hub `library/alpine` tags
+            **Platforms**: the tag has an image for every platform in `ci-build-deploy.yml`
 
             ### Change
             - Current: `${{ steps.get-alpine.outputs.current }}`

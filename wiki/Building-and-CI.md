@@ -58,7 +58,7 @@ To run it by hand (it needs `curl`, `tar` and `awk`):
 ./scripts/update-apk-versions.sh Dockerfile
 ```
 
-OpenVPN, Alpine and s6-overlay are pinned via the `ARG` / `FROM` / `ENV` lines above and bumped by CI.
+OpenVPN, Alpine and s6-overlay are pinned via the `ARG` / `FROM` / `ENV` lines above and bumped by CI. The Alpine bump waits for the platforms: Docker Hub gets a new `alpine` tag one architecture at a time, so the job reads `PLATFORMS` from `ci-build-deploy.yml` and moves to the highest newer tag that has an image for every one of them; until then the Dockerfile stays on the current version.
 
 ## CI workflows
 
