@@ -1,4 +1,4 @@
-_Last updated: 2026-11-29 · 24 technologies (4 supported by this image)_
+_Last updated: 2026-12-04 · 27 technologies (4 supported by this image)_
 
 Values for the `TECHNOLOGY` variable — name, identifier, or ID: `-e TECHNOLOGY=openvpn_tcp`
 
@@ -18,7 +18,7 @@ Values for the `TECHNOLOGY` variable — name, identifier, or ID: `-e TECHNOLOGY
 Non-OpenVPN protocols and OpenVPN variants without servers — not usable with this image.
 
 <details>
-<summary>Show all (20)</summary>
+<summary>Show all (23)</summary>
 
 | Technology | Identifier | ID | Why not |
 |------------|------------|----|---------|
@@ -42,6 +42,9 @@ Non-OpenVPN protocols and OpenVPN variants without servers — not usable with t
 | Mesh Relay | mesh_relay | 50 | non-OpenVPN |
 | NordWhisper | nordwhisper | 51 | non-OpenVPN |
 | NordWhisper UDP | nordwhisper_udp | 56 | non-OpenVPN |
+| ENS Nordlynx | ens_nordlynx | 57 | non-OpenVPN |
+| ENS NordWhisper | ens_nordwhisper | 58 | non-OpenVPN |
+| ENS OpenVPN | ens_openvpn | 59 | non-OpenVPN |
 
 </details>
 
