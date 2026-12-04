@@ -1,0 +1,81 @@
+name: CI - Live Tests
+
+# Asks the maintainer's own test server to run the live test suite against a commit.
+# Nothing is tested here: the suite needs virtual machines and real tunnels, so it runs
+# on the maintainer's hardware and reports back as the commit status "live-tests/ubuntu".
+#
+# Needs the repository secrets WOODPECKER_URL and WOODPECKER_TOKEN (also under Dependabot
+# secrets, to cover its pull requests). Without them - in a fork, for example - the job does
+# nothing and succeeds. The tests live in the repository "<this repository>-tests"; the
+# test server is asked for it by that name.
+#
+# Pull requests from forks are not tested automatically. Keep the trigger as
+# `pull_request`; with `pull_request_target` code from a fork would run with the secrets.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+
+permissions: {}
+
+concurrency:
+  group: live-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  trigger:
+    name: 🧪 Request live tests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Ask the test server to test this commit
+        env:
+          WOODPECKER_URL: ${{ secrets.WOODPECKER_URL }}
+          WOODPECKER_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ -z "$WOODPECKER_URL" ] || [ -z "$WOODPECKER_TOKEN" ]; then
+            echo "::notice::Live tests are not set up here (no Woodpecker secrets); nothing started."
+            exit 0
+          fi
+          # The test server knows the tests repository by a number: ask for it by name.
+          # -s without -S, here and below: curl's own error text would name the server, and this log is public
+          repo=$(curl -fs -m 30 --retry 2 "$WOODPECKER_URL/api/repos/lookup/$GITHUB_REPOSITORY-tests" \
+            -H "Authorization: Bearer $WOODPECKER_TOKEN" | jq -r '.id // empty' 2>/dev/null) || repo=
+          case "$repo" in
+            ''|*[!0-9]*)
+              echo "::warning::The live test server does not know the tests of this repository; $SHA was not tested."
+              exit 0;;
+          esac
+          # the name the run gets on the test server: what is tested, in one line
+          if [ -n "$PR" ]; then
+            title="PR #$PR $PR_TITLE (${SHA:0:7})"
+          else
+            title="$BRANCH: $(printf '%s' "$COMMIT_MESSAGE" | head -n 1) (${SHA:0:7})"
+          fi
+          # jq builds the request, so titles with quotes or other special characters stay plain text
+          request() {
+            jq -cn --arg branch "$1" --arg sha "$SHA" --arg pr "$PR" --arg title "$title" \
+              '{branch: $branch, message: $title[0:120],
+                variables: ({SRC_SHA: $sha} + (if $pr == "" then {} else {SRC_PR: $pr} end))}' |
+            curl -fs -m 30 "${@:2}" -X POST "$WOODPECKER_URL/api/repos/$repo/pipelines" \
+              -H "Authorization: Bearer $WOODPECKER_TOKEN" -H "Content-Type: application/json" \
+              -d @- -o /dev/null
+          }
+          # Tests written for a pull request live on a branch of the same name in the tests repo
+          # until both are merged. Use that branch when it exists (the server refuses an unknown one).
+          if [ -n "$PR" ] && [ "$HEAD_REF" != main ] && request "$HEAD_REF"; then
+            echo "Live tests started for $SHA with the tests branch '$HEAD_REF'; the result arrives as the commit status live-tests/ubuntu."
+          elif request main --retry 2; then
+            echo "Live tests started for $SHA; the result arrives as the commit status live-tests/ubuntu."
+          else
+            echo "::warning::The live test server did not accept the request; $SHA was not tested."
+          fi
