@@ -80,6 +80,8 @@ trim() {
 # allowed through the default-deny firewall before the tunnel is up, so DNS is
 # deliberately not used. The default IPs are kept current by the maintenance
 # workflow; NORDVPNAPI_IP overrides them. Extra arguments are passed to curl.
+# An HTTP error answer counts as a failure (--fail): its body is not printed and
+# the next address is tried.
 nord_api_curl()
 {
     _path="$1"
@@ -91,7 +93,7 @@ nord_api_curl()
         _ip="$(trim "$_ip")"
         [ -n "$_ip" ] || continue
 
-        if curl -sG --connect-timeout 10 --max-time 30 \
+        if curl -fsG --connect-timeout 10 --max-time 30 \
                 --resolve "api.nordvpn.com:443:${_ip}" \
                 "https://api.nordvpn.com/${_path}" "$@"; then
             IFS="$oldIFS"
