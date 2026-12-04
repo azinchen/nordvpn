@@ -149,18 +149,35 @@ verify_ipv6_backend()
 #      default route
 # If IPv6 can still leave afterwards, the container stops: no kill switch.
 
+# True when IPv6 is switched on for an interface other than loopback. The
+# "all" switch does not tell: Docker leaves it at 1 and enables single
+# interfaces.
 ipv6_enabled()
 {
-    [ -e /proc/sys/net/ipv6/conf/all/disable_ipv6 ] || return 1
-    [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2>/dev/null)" = "0" ]
+    for _f in /proc/sys/net/ipv6/conf/*/disable_ipv6; do
+        [ -e "$_f" ] || continue
+        _dev="${_f%/disable_ipv6}"; _dev="${_dev##*/}"
+        case "$_dev" in all|default|lo) continue ;; esac
+        [ "$(cat "$_f" 2>/dev/null)" = "0" ] && return 0
+    done
+    return 1
+}
+
+# True when the kernel would send a packet to this IPv6 destination ("ip route
+# get" also succeeds for a prohibit or unreachable answer, so read what it says)
+ipv6_route_out()
+{
+    _r="$(ip -6 route get "$@" 2>/dev/null)" || return 1
+    case "$_r" in ""|prohibit*|unreachable*|blackhole*) return 1 ;; esac
+    return 0
 }
 
 # True when a packet to a global or to a neighbouring IPv6 address finds a route
 ipv6_can_leave()
 {
-    ip -6 route get 2001:db8::1 >/dev/null 2>&1 && return 0
+    ipv6_route_out 2001:db8::1 && return 0
     for _dev in $(ip -o link show 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2}'); do
-        ip -6 route get fe80::1 oif "$_dev" >/dev/null 2>&1 && return 0
+        ipv6_route_out fe80::1 oif "$_dev" && return 0
     done
     return 1
 }
@@ -174,7 +191,7 @@ block_ipv6_without_firewall()
     fi
 
     # 1. sysctl
-    for _f in /proc/sys/net/ipv6/conf/all/disable_ipv6 /proc/sys/net/ipv6/conf/default/disable_ipv6; do
+    for _f in /proc/sys/net/ipv6/conf/*/disable_ipv6; do
         { echo 1 > "$_f"; } 2>/dev/null || true
     done
     if ! ipv6_enabled; then
@@ -184,12 +201,12 @@ block_ipv6_without_firewall()
 
     # 2. policy rule: every lookup after the local table is prohibited, also
     # for addresses and routes that appear later (router advertisements)
-    ip -6 rule del pref 1 prohibit 2>/dev/null || true
-    if ip -6 rule add pref 1 prohibit 2>/dev/null && ! ipv6_can_leave; then
+    ip -6 rule del type prohibit pref 1 2>/dev/null || true
+    if ip -6 rule add type prohibit pref 1 2>/dev/null && ! ipv6_can_leave; then
         log_warning "$SCRIPT_NAME" "No usable ip6tables on this host: IPv6 blocked for the container with a routing rule"
         return 0
     fi
-    ip -6 rule del pref 1 prohibit 2>/dev/null || true
+    ip -6 rule del type prohibit pref 1 2>/dev/null || true
 
     # 3. no addresses, no routes
     for _dev in $(ip -o link show 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2}'); do
