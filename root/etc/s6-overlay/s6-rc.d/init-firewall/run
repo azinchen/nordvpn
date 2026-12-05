@@ -23,9 +23,17 @@ valid_ttl() {
     [ "$1" -le 255 ]
 }
 
-# Append a mangle rule unless it is already there; critical like run4_critical
-mangle_rule() {
-    ${IPT} -t mangle -C "$@" 2>/dev/null || run4_critical -t mangle -A "$@"
+# Append a TTL rule to the mangle table unless it is already there. Fails when
+# the kernel refuses it: the TTL target (xt_HL) is an optional kernel part and
+# some vendor kernels are built without it (Synology 4.4)
+ttl_rule() {
+    ${IPT} -t mangle -C "$@" 2>/dev/null || ${IPT} -t mangle -A "$@" 2>/dev/null
+}
+
+# A kernel without the TTL target cannot be helped from inside a container, so
+# the option is skipped and the container connects without it
+ttl_unavailable() {
+    log_warning "$SCRIPT_NAME" "$1 is not available: the host kernel cannot rewrite the TTL (the rule was refused; it needs the TTL target, kernel option NETFILTER_XT_TARGET_HL) - continuing without it"
 }
 
 # ===================== IPv4 =====================
@@ -92,18 +100,22 @@ if [ -n "$docker_network" ]; then
     #             PREROUTING runs before the "TTL expired" check, so the
     #             increment cancels this node's own decrement and the node
     #             disappears from a client trace
-    # Installed before forwarding is opened below. An invalid value or a rule
-    # the kernel refuses stops startup - an exposed topology is worse than a
-    # stopped container. IPv4 only: IPv6 is policy DROP and never forwarded,
-    # so a hop-limit rule would be dead code. The mangle table is not flushed
-    # at boot, hence check-before-add.
+    # Installed before forwarding is opened below. An invalid value stops
+    # startup. A rule the kernel refuses does not: the option is skipped with
+    # a warning, because such a kernel has no other way to rewrite the TTL and
+    # the kill switch does not depend on it. IPv4 only: IPv6 is policy DROP
+    # and never forwarded, so a hop-limit rule would be dead code. The mangle
+    # table is not flushed at boot, hence check-before-add.
     if [ -n "$ttl_set" ]; then
         if ! valid_ttl "$ttl_set"; then
             log_error "$SCRIPT_NAME" "CRITICAL ERROR: TTL_SET must be an integer 1-255 (got '$ttl_set') - sleeping infinite"
             sleep infinity
         fi
-        log "$SCRIPT_NAME" "Setting TTL to ${ttl_set} on traffic leaving via ${tun_if}"
-        mangle_rule POSTROUTING -o "$tun_if" -j TTL --ttl-set "$ttl_set"
+        if ttl_rule POSTROUTING -o "$tun_if" -j TTL --ttl-set "$ttl_set"; then
+            log "$SCRIPT_NAME" "Setting TTL to ${ttl_set} on traffic leaving via ${tun_if}"
+        else
+            ttl_unavailable "TTL_SET=$ttl_set"
+        fi
     fi
     if [ -n "$ttl_inc" ]; then
         if ! valid_ttl "$ttl_inc"; then
@@ -112,9 +124,10 @@ if [ -n "$docker_network" ]; then
         fi
         if [ -z "${forward_from:-}" ]; then
             log_warning "$SCRIPT_NAME" "TTL_INC=$ttl_inc ignored: FORWARD_FROM is not set"
-        else
+        elif ttl_rule PREROUTING -i "$wan_if" -j TTL --ttl-inc "$ttl_inc"; then
             log "$SCRIPT_NAME" "Incrementing TTL by ${ttl_inc} on traffic arriving via ${wan_if}"
-            mangle_rule PREROUTING -i "$wan_if" -j TTL --ttl-inc "$ttl_inc"
+        else
+            ttl_unavailable "TTL_INC=$ttl_inc"
         fi
     fi
 
