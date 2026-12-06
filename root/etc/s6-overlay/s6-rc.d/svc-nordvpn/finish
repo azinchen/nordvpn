@@ -40,10 +40,13 @@ openvpn_alive() {
     esac
 }
 
-wait_counter=0
+# The limit is in seconds, not in rounds: against an OpenVPN that hangs, one
+# round takes a second (the management port still accepts but nobody answers),
+# and counting rounds let s6 kill this script (timeout-finish) long before the
+# escalation below was reached - the hung process then stayed for good.
+wait_start="$(date +%s)"
 while is_mgmt_available || is_vpn_connected; do
-    wait_counter=$((wait_counter + 1))
-    if [ "$wait_counter" -ge 50 ]; then
+    if [ "$(( $(date +%s) - wait_start ))" -ge 5 ]; then
         # Graceful shutdown didn't finish in 5s. A lingering OpenVPN would
         # collide with the next start on the management port and tun0, so
         # escalate: SIGTERM by pid, then SIGKILL.
