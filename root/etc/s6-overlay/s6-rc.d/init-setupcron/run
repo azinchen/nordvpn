@@ -9,43 +9,64 @@ SCRIPT_NAME="INIT-SETUPCRON"
 
 log "$SCRIPT_NAME" "Starting cron configuration"
 
-# Validate cron-related environment variables
+# A setting that is wrong switches off the schedule it belongs to, with an
+# error in the log, and nothing else: the VPN still connects and the other
+# schedule still runs. (This script used to exit 1 on a wrong CHECK_CONNECTION_*
+# value; s6 then started no crond at all, so RECREATE_VPN_CRON was lost too,
+# and a cron expression crond cannot read was installed as it was and never ran.)
+recreate_active=0
+check_active=0
+
 if [ -n "${recreate_vpn_cron:-}" ]; then
-    log "$SCRIPT_NAME" "VPN recreation cron: $recreate_vpn_cron ($(parse_cron "$recreate_vpn_cron"))"
+    problem="$(cron_problem "$recreate_vpn_cron")"
+    if [ -n "$problem" ]; then
+        log_error "$SCRIPT_NAME" "ERROR: RECREATE_VPN_CRON=\"$recreate_vpn_cron\" is not a cron expression: $problem - scheduled reconnection is NOT active"
+    else
+        log "$SCRIPT_NAME" "VPN recreation cron: $recreate_vpn_cron ($(parse_cron "$recreate_vpn_cron"))"
+        recreate_active=1
+    fi
 else
     log "$SCRIPT_NAME" "VPN recreation cron not configured"
 fi
 
 if [ -n "${check_connection_cron:-}" ]; then
-    log "$SCRIPT_NAME" "Health check cron: $check_connection_cron ($(parse_cron "$check_connection_cron"))"
-    
-    # Validate CHECK_CONNECTION_* variables that are used by vpn-healthcheck.
-    # Pattern check instead of [ -le 0 ]: a numeric test on a non-numeric value
-    # errors (status 2), which inside an `if` condition just evaluates as
-    # false, silently skipping the validation.
+    check_active=1
+    problem="$(cron_problem "$check_connection_cron")"
+    if [ -n "$problem" ]; then
+        log_error "$SCRIPT_NAME" "ERROR: CHECK_CONNECTION_CRON=\"$check_connection_cron\" is not a cron expression: $problem"
+        check_active=0
+    else
+        log "$SCRIPT_NAME" "Health check cron: $check_connection_cron ($(parse_cron "$check_connection_cron"))"
+    fi
 
+    # The CHECK_CONNECTION_* variables used by vpn-healthcheck. Pattern check
+    # instead of [ -le 0 ]: a numeric test on a non-numeric value errors
+    # (status 2), which inside an `if` condition just evaluates as false,
+    # silently skipping the validation.
     case "$check_connection_attempts" in
         ''|0|*[!0-9]*)
             log_error "$SCRIPT_NAME" "ERROR: CHECK_CONNECTION_ATTEMPTS must be a positive integer, got: '$check_connection_attempts'"
-            exit 1
+            check_active=0
             ;;
     esac
 
     if [ -z "$check_connection_url" ]; then
         log_error "$SCRIPT_NAME" "ERROR: CHECK_CONNECTION_URL must be set"
-        exit 1
+        check_active=0
     fi
 
     case "$check_connection_attempt_interval" in
         ''|0|*[!0-9]*)
             log_error "$SCRIPT_NAME" "ERROR: CHECK_CONNECTION_ATTEMPT_INTERVAL must be a positive integer, got: '$check_connection_attempt_interval'"
-            exit 1
+            check_active=0
             ;;
     esac
-    
-    # Validation passed
+
+    if [ "$check_active" -eq 0 ]; then
+        log_error "$SCRIPT_NAME" "ERROR: the scheduled connection check is NOT active until the setting above is corrected"
+    fi
 else
-    log "$SCRIPT_NAME" "Health check cron not configured, skipping validation"
+    log "$SCRIPT_NAME" "Health check cron not configured"
 fi
 
 cron_dir="/var/spool/cron/crontabs"
@@ -54,16 +75,12 @@ cron_file="$cron_dir/root"
 rm -f "$cron_file"
 touch "$cron_file"
 
-if [ -n "${recreate_vpn_cron:-}" ]; then
+if [ "$recreate_active" -eq 1 ]; then
     echo "$recreate_vpn_cron vpn-reconnect" >> "$cron_file"
-else
-    log "$SCRIPT_NAME" "VPN reconnection cron not configured"
 fi
 
-if [ -n "${check_connection_cron:-}" ]; then
+if [ "$check_active" -eq 1 ]; then
     echo "$check_connection_cron vpn-healthcheck" >> "$cron_file"
-else
-    log "$SCRIPT_NAME" "Health check cron not configured"
 fi
 
 log "$SCRIPT_NAME" "Cron configuration completed"

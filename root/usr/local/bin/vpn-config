@@ -560,6 +560,15 @@ else
     servers=$(echo "$servers" | jq -s -c '.[]')
 fi
 
+# Not a whole number: without this check the numeric tests below fail (the
+# value was then ignored without a word), and a negative one shuffled the list.
+case "$random_top" in
+    ''|*[!0-9]*)
+        log_warning "$SCRIPT_NAME" "RANDOM_TOP must be a whole number, 0 or more (got '$random_top') - ignored, the best server is used"
+        random_top=0
+        ;;
+esac
+
 if [ "$random_top" -ne 0 ]; then
     if [ "$random_top" -lt "$poollength" ]; then
         filtered=$(echo "$servers" | head -n "$random_top" | shuf)

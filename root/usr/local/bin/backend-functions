@@ -241,6 +241,47 @@ log_warning()
 }
 
 # Parse cron expression and return human-readable description
+# What is wrong with a cron expression, in words; prints nothing when it is one
+# that crond (BusyBox) accepts: five fields - minute hour day month weekday -
+# each a list of values, ranges and steps (*, 5, 1-5, */15, 0-30/10, 1,15),
+# month and weekday also by three-letter name. BusyBox has no @daily forms and
+# no seconds field. An expression crond cannot read is not an error for crond:
+# it skips the line without a word, and the schedule simply never runs.
+cron_problem()
+{
+    printf '%s\n' "$1" | awk '
+    function ok(v, f) {
+        if (v ~ /^[0-9]+$/) return (v + 0 >= lo[f] && v + 0 <= hi[f])
+        return (names[f] != "" && length(v) == 3 && index(names[f], " " tolower(v) " ") > 0)
+    }
+    function bad(f) { printf "the %s field \"%s\" is not valid", label[f], $f; failed = 1; exit }
+    NR > 1 { next }
+    NF != 5 { printf "it has %d field%s, expected 5 (minute hour day month weekday)", NF, (NF == 1 ? "" : "s"); failed = 1; exit }
+    {
+        split("minute hour day month weekday", label, " ")
+        lo[1] = 0; hi[1] = 59; lo[2] = 0; hi[2] = 23; lo[3] = 1; hi[3] = 31; lo[4] = 1; hi[4] = 12; lo[5] = 0; hi[5] = 7
+        names[4] = " jan feb mar apr may jun jul aug sep oct nov dec "
+        names[5] = " sun mon tue wed thu fri sat "
+        for (f = 1; f <= 5; f++) {
+            if ($f ~ /^,/ || $f ~ /,$/ || $f ~ /,,/) bad(f)
+            n = split($f, item, ",")
+            for (i = 1; i <= n; i++) {
+                it = item[i]
+                if (it ~ /\//) {
+                    step = it; sub(/^[^\/]*\//, "", step); sub(/\/.*$/, "", it)
+                    if (step !~ /^[0-9]+$/ || step + 0 == 0) bad(f)
+                }
+                if (it == "*") continue
+                if (it ~ /-/) {
+                    a = it; b = it; sub(/-.*$/, "", a); sub(/^[^-]*-/, "", b)
+                    if (!ok(a, f) || !ok(b, f)) bad(f)
+                } else if (!ok(it, f)) bad(f)
+            }
+        }
+    }
+    END { if (NR == 0 && !failed) printf "it is empty" }'
+}
+
 parse_cron()
 {
     cron_expr="$1"
