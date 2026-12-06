@@ -2,7 +2,7 @@ name: CI - Live Tests
 
 # Asks the maintainer's own test server to run the live test suite against a commit.
 # Nothing is tested here: the suite needs virtual machines and real tunnels, so it runs
-# on the maintainer's hardware and reports back as the commit status "live-tests/ubuntu".
+# on the maintainer's hardware and reports back as commit statuses, one per platform ("live-tests/ubuntu" and so on).
 #
 # Needs the repository secrets WOODPECKER_URL and WOODPECKER_TOKEN (also under Dependabot
 # secrets, to cover its pull requests). Without them - in a fork, for example - the job does
@@ -73,9 +73,9 @@ jobs:
           # Tests written for a pull request live on a branch of the same name in the tests repo
           # until both are merged. Use that branch when it exists (the server refuses an unknown one).
           if [ -n "$PR" ] && [ "$HEAD_REF" != main ] && request "$HEAD_REF"; then
-            echo "Live tests started for $SHA with the tests branch '$HEAD_REF'; the result arrives as the commit status live-tests/ubuntu."
+            echo "Live tests started for $SHA with the tests branch '$HEAD_REF'; the results arrive as the commit statuses live-tests/<platform>."
           elif request main --retry 2; then
-            echo "Live tests started for $SHA; the result arrives as the commit status live-tests/ubuntu."
+            echo "Live tests started for $SHA; the results arrive as the commit statuses live-tests/<platform>."
           else
             echo "::warning::The live test server did not accept the request; $SHA was not tested."
           fi
