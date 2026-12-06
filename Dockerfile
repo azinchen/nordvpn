@@ -15,7 +15,7 @@ RUN echo "**** install security fix packages ****" && \
     echo "**** install mandatory packages ****" && \
     apk --no-cache --no-progress add \
         tar=1.35-r5 \
-        xz=5.8.4-r0 \
+        xz=5.8.5-r0 \
         && \
     echo "**** create folders ****" && \
     mkdir -p /s6 && \
