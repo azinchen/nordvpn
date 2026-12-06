@@ -7,6 +7,13 @@ set -eu
 
 SCRIPT_NAME="SERVICE-CRON"
 
+# Start crond only once svc-nordvpn has been launched, so a tight schedule
+# cannot fire vpn-reconnect before the very first connection attempt began.
+# This is an ordering at startup only, NOT an s6-rc dependency: vpn-reconnect
+# stops and starts svc-nordvpn, and s6-rc would stop a dependent svc-cron with
+# it and never start it again - one reconnect would end all schedules.
+s6-svwait -u /run/service/svc-nordvpn
+
 log "$SCRIPT_NAME" "Starting cron service"
 
 exec crond -f
