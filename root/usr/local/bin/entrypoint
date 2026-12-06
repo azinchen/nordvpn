@@ -234,6 +234,12 @@ flush_nft_if_dirty_v6
 
 # Publish for other scripts
 mkdir -p /run/xt
+# /run/xt outlives a restart of the container. A reconnect that the restart cut
+# off leaves its lock behind, and the process number in it soon belongs to some
+# other process of the new run: every later vpn-reconnect would then find the
+# lock "held" and do nothing. Nothing of a previous run is in progress now, so
+# drop the lock, and the server that reconnect had picked (it may be days old).
+rm -rf /run/xt/vpn-reconnect.lock /run/xt/nordvpn.ovpn.staged
 {
     printf 'IPT=%s\n' "$_IPT"
     printf 'IP6T=%s\n' "$_IP6T"
