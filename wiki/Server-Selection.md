@@ -54,7 +54,7 @@ Reference lists:
 - **Specific servers** (e.g., `es1234`): Join the pool with their real current load; list one alone to force it
 - **Multiple locations**: Combined and sorted by server load (lowest first)
 - **Single location**: Keeps NordVPN's recommended order
-- **RANDOM_TOP=N**: After filtering and sorting, randomly picks from the top N servers
+- **RANDOM_TOP=N**: After filtering and sorting, randomly picks from the top N servers. N is a whole number; `0` (the default) switches it off, and any other value is ignored with a warning in the log
 
 ## Technology-Specific Groups
 
