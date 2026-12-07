@@ -97,6 +97,7 @@ echo
 # Dockerfile and writes one report line per package to $WORK_DIR/report:
 #   "U <pkg> TAB <old> TAB <new>"  updated      "S <pkg> TAB <why>"  skipped
 #   "K <pkg> TAB <pins>"           up to date
+#   "W <pkg> TAB <architectures>"  also: the package is missing on these architectures
 awk -v arches="$APK_ARCHES" -v report="$WORK_DIR/report" '
 function describe(val,    s) {
     # A plain version as it is; a case expression as "riscv64: 1 ; rest: 2".
@@ -111,10 +112,10 @@ function describe(val,    s) {
 }
 function pins_for(pkg,    i, a, v, have, nv, vers, cnt, rest, groups, order, ng, out) {
     # The value to pin pkg to, or "" when no architecture has the package.
-    have = 0; nv = 0
+    have = 0; nv = 0; missing = ""
     for (i = 1; i <= na; i++) {
         a = arch[i]
-        if (!((a, pkg) in ver)) continue
+        if (!((a, pkg) in ver)) { missing = missing (missing == "" ? "" : " ") a; continue }
         v = ver[a, pkg]; have++
         if (!(v in cnt)) { cnt[v] = 0; vers[++nv] = v }
         cnt[v]++
@@ -152,6 +153,9 @@ FNR == NR { if (!(($1, $2) in ver)) ver[$1, $2] = $3; next }
             print "S " pkg "\tno exact pin (" pkg "~" val ")" >> report
         } else if (val ~ /^[0-9][A-Za-z0-9._]*-r[0-9]+$/ || val ~ /^"\$\(case "\$\(apk --print-arch\)" in .* esac\)"$/) {
             new = pins_for(pkg)
+            # The pin is still written from the architectures that have the package, but an image
+            # for one that does not cannot be built: say so instead of leaving it to the build.
+            if (new != "" && missing != "") print "W " pkg "\t" missing >> report
             if (new == "") {
                 print "S " pkg "\tno architecture has this package" >> report
             } else if (new != val) {
@@ -174,6 +178,7 @@ FNR == NR { if (!(($1, $2) in ver)) ver[$1, $2] = $3; next }
 UPDATED_PACKAGES=""
 TOTAL_PACKAGES=0
 UPDATED_COUNT=0
+MISSING_PACKAGES=""
 TAB=$(printf '\t')
 
 while IFS= read -r entry; do
@@ -181,6 +186,13 @@ while IFS= read -r entry; do
     rest=${entry#* }
     pkg=${rest%%"$TAB"*}
     info=${rest#*"$TAB"}
+    if [ "$kind" = W ]; then
+        echo "Warning: '$pkg' is not in the package index of: $info. An image for that architecture cannot be built until it is."
+        [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning::APK package '$pkg' is missing on: $info - the image cannot be built for that architecture"
+        MISSING_PACKAGES="${MISSING_PACKAGES:+$MISSING_PACKAGES
+}- $pkg (missing on: $info)"
+        continue
+    fi
     TOTAL_PACKAGES=$((TOTAL_PACKAGES + 1))
     case "$kind" in
         K)  echo "'$pkg' is up-to-date ($info)." ;;
@@ -225,6 +237,11 @@ else
     UPDATE_EXIT_CODE=0
 fi
 
+if [ -n "$MISSING_PACKAGES" ]; then
+    echo "Packages missing on an architecture:"
+    echo "$MISSING_PACKAGES"
+fi
+
 # Set GitHub Actions environment variables and outputs (only if running in GitHub Actions)
 if [ -n "${GITHUB_ENV:-}" ]; then
     {
@@ -247,6 +264,9 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
         echo "total_packages=$TOTAL_PACKAGES"
         echo "updated_count=$UPDATED_COUNT"
+        echo "packages_missing<<EOF"
+        echo "${MISSING_PACKAGES:-None}"
+        echo "EOF"
         
         if [ $UPDATED_COUNT -gt 0 ]; then
             echo "packages_updated<<EOF"

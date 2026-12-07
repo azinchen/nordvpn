@@ -874,6 +874,9 @@ jobs:
             ### Updated Packages:
             ${{ steps.update-apk.outputs.packages_updated }}
             
+            ### Missing on an architecture:
+            ${{ steps.update-apk.outputs.packages_missing }}
+            
             ### Changes:
             - Updated Alpine Linux package versions in Dockerfile
             - Maintained compatibility with existing configurations
