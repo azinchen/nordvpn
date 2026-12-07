@@ -79,6 +79,8 @@ has "$T/Dockerfile" '        comm=0.2-r1 \' "a package from community is found"
 has "$T/Dockerfile" '        lag="$(case "$(apk --print-arch)" in armv7) echo 1.1.6-r1 ;; *) echo 1.1.7-r1 ;; esac)" \' "a lagging architecture gets its own pin, the rest the common one"
 has "$T/Dockerfile" '        split="$(case "$(apk --print-arch)" in aarch64) echo 2-r0 ;; armv7) echo 1-r0 ;; *) echo 3-r0 ;; esac)" \' "three versions: the highest is the rest pin on a tie"
 has "$T/Dockerfile" '        partial=1.0-r1 \' "a package missing on one architecture is pinned from the others"
+case "$out" in *"Warning: 'partial' is not in the package index of: armv7."*) ok "a package missing on one architecture is reported" ;; *) fail "a package missing on one architecture is reported" ;; esac
+case "$out" in *"Warning: 'same'"*|*"Warning: 'lag'"*) fail "no warning for a package every architecture has" ;; *) ok "no warning for a package every architecture has" ;; esac
 has "$T/Dockerfile" '        merge=5.0-r0 \' "a per-architecture pin collapses to one when they agree again"
 has "$T/Dockerfile" '        fuzzy~3 \' "a fuzzy pin is not touched"
 has "$T/Dockerfile" '        var=${VAR_VERSION} \' "a pin through a variable is not touched"
