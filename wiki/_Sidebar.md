@@ -33,5 +33,6 @@
 **Reference**
 - [FAQ](FAQ)
 - [Supported Platforms](Supported-Platforms)
+- [NAS](NAS)
 - [Architecture and Internals](Architecture-and-Internals)
 - [Building and CI](Building-and-CI)

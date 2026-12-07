@@ -23,6 +23,8 @@ docker buildx build --platform linux/ppc64le -t nordvpn:ppc64le .
 
 (`loongarch64` is excluded — Alpine ships it but s6-overlay has no binaries; big-endian `ppc64` is excluded — s6-overlay ships it but Alpine has no port.)
 
+Running on a NAS? See [NAS](NAS).
+
 ## Automatic Architecture Detection
 
 When you run `docker pull azinchen/nordvpn`, Docker automatically detects your system's architecture and pulls the appropriate image variant. No manual selection is required.

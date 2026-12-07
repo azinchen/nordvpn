@@ -100,7 +100,7 @@ See [VPN Gateway Mode](VPN-Gateway-Mode).
 **Check:**
 1. **NET_ADMIN capability:** Ensure `--cap-add=NET_ADMIN` is set.
 2. **Kernel compatibility:** The container auto-detects nft vs legacy. Check logs for `[ENTRYPOINT] Using iptables backend:` to see which was selected.
-3. **Host iptables modules:** Some minimal hosts (e.g., certain NAS devices) may lack required kernel modules.
+3. **Host iptables modules:** Some minimal hosts (e.g., certain NAS devices) may lack required kernel modules — see [NAS](NAS).
 
 ## Technologies
 
