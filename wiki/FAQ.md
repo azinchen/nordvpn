@@ -68,7 +68,7 @@ Yes — gateway mode. Set `FORWARD_FROM` to the downstream subnet(s) and enable 
 Yes. The image supports `arm/v6`, `arm/v7`, and `arm64`. Docker pulls the correct architecture automatically.
 
 **Q: Does this work on Synology / QNAP NAS?**
-Generally yes, but some NAS devices have older kernels or limited iptables support. The container auto-detects nft vs legacy backends. Check logs for `[ENTRYPOINT] Using iptables backend:` to verify.
+Yes. Old NAS kernels are detected at start (legacy iptables, no usable `ip6tables`, no TTL target); the host only needs the `tun` module loaded. See [NAS](NAS) for a Compose example and what the image adapts.
 
 **Q: What's the difference between Docker Hub and GHCR images?**
 They are identical. Use whichever registry is more convenient: `azinchen/nordvpn` (Docker Hub) or `ghcr.io/azinchen/nordvpn` (GitHub Container Registry).

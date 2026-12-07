@@ -28,6 +28,7 @@ OpenVPN client docker container that routes other containers' traffic through No
 - **🧭 Custom DNS** — Resolve through the tunnel; override with `DNS=...` ([details][wiki-custom-dns])
 - **📵 IPv6 Configuration** — Built-in chains default to DROP ([details][wiki-ipv6])
 - **🧱 Firewall Backends** — Auto-selects nft or legacy backend ([details][wiki-firewall])
+- **🗄️ NAS Ready** — Runs on Synology, QNAP and other NAS with old vendor kernels ([details][wiki-nas])
 - **🚪 VPN Gateway Mode** — Route downstream subnets through the tunnel with `FORWARD_FROM` ([details][wiki-gateway])
 - **🪜 TTL Tuning** — `TTL_SET` / `TTL_INC` hide cascade hops from client traceroutes ([details][wiki-ttl])
 - **🩺 Docker Health Status** — Opt-in `HEALTHCHECK` reports tunnel state to Docker ([details][wiki-healthcheck])
@@ -164,6 +165,7 @@ Grouped by feature; every variable is one line here — the linked wiki pages ha
 - `--cap-add=NET_ADMIN` and `--device /dev/net/tun`
 - NordVPN **service credentials** or an **access token**, not regular account credentials — see [Getting Service Credentials](#getting-service-credentials)
 - a kernel with iptables support; the nft or legacy backend is picked automatically ([details][wiki-firewall])
+- on a NAS: the `tun` module loaded on the host ([details][wiki-nas])
 - for gateway mode: `net.ipv4.ip_forward=1` on this container and on the downstream one ([details][wiki-gateway])
 
 ## 🐛 Issues
@@ -216,6 +218,7 @@ Check the **[Troubleshooting][wiki-troubleshoot]** and **[FAQ][wiki-faq]** wiki 
 [wiki-custom-dns]: https://github.com/azinchen/nordvpn/wiki/Custom-DNS
 [wiki-ipv6]: https://github.com/azinchen/nordvpn/wiki/IPv6-Configuration
 [wiki-firewall]: https://github.com/azinchen/nordvpn/wiki/Firewall-Backends
+[wiki-nas]: https://github.com/azinchen/nordvpn/wiki/NAS
 [wiki-gateway]: https://github.com/azinchen/nordvpn/wiki/VPN-Gateway-Mode
 [wiki-gateway-dns]: https://github.com/azinchen/nordvpn/wiki/VPN-Gateway-Mode#client-dns-gateway_dns
 [wiki-ttl]: https://github.com/azinchen/nordvpn/wiki/VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc
