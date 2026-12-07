@@ -25,7 +25,8 @@ concurrency:
 env:
   # Multi-platform builds for production (main/tags)
   PLATFORMS: "linux/386,linux/amd64,linux/arm/v6,linux/arm/v7,linux/arm64,linux/riscv64"
-  # Fast builds for development branches (amd64 only)
+  # Fast builds for development branches (amd64 only); a pull request that changes the
+  # Dockerfile is built for all PLATFORMS
   DEV_PLATFORMS: "linux/amd64"  # Only build for amd64 on development branches for speed
 
 jobs:
@@ -59,6 +60,8 @@ jobs:
       - name: Get branch name and build metadata
         id: git
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Determine if this is a tag or branch
           IS_TAG=${{ github.ref_type == 'tag' }}
@@ -78,6 +81,18 @@ jobs:
             IMAGE_TAG=$(echo "${GITHUB_REF_NAME}" | sed 's/[^a-zA-Z0-9._-]/-/g' | sed 's/^-\+\|-\+$//g')
             PLATFORMS="${{ env.DEV_PLATFORMS }}"  # Build only amd64 for dev branches
             PUSH_TO_PROD=false
+            # A pull request that changes the Dockerfile (a package pin, the base image, a build
+            # step) is built for every platform: an amd64 build does not show that a pin is wrong
+            # on another architecture, and that used to surface only in the build of main.
+            if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+              CHANGED=$(curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "${{ github.api_url }}/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
+                | jq -r '.[].filename') || CHANGED=Dockerfile   # the list cannot be read: build everything
+              if grep -qx 'Dockerfile' <<< "$CHANGED"; then
+                PLATFORMS="${{ env.PLATFORMS }}"
+                echo "The pull request changes the Dockerfile: building every platform"
+              fi
+            fi
           fi
 
           echo "image_tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
