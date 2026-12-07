@@ -63,6 +63,15 @@ if [ -n "$docker_network" ]; then
             ip="$(trim "$ip")"
             [ -z "$ip" ] && continue
             run4 -A OUTPUT -d "$ip" -p tcp --dport 443 -j ACCEPT
+            # Pin a host route via eth0 so API traffic stays off the tunnel.
+            # OpenVPN's 0.0.0.0/1 + 128.0.0.0/1 routes send everything through
+            # tun0, also while the server behind it is dead; a more specific
+            # route wins. Without it, on a network where the API is not
+            # on-link (a Docker bridge network), a dead tunnel makes the API
+            # unreachable and vpn-reconnect can never select a new server.
+            if [ -n "$gw" ]; then
+                ip route add "$ip" via "$gw" dev "$wan_if" 2>/dev/null || true
+            fi
         done
         IFS="$oldIFS"
     fi
