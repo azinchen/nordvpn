@@ -717,13 +717,18 @@ jobs:
       - name: Check for OpenVPN updates
         id: check-update
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Get current version from Dockerfile
           CURRENT_OVPN=$(grep -oP 'ARG OPENVPN_VERSION=\K[^ ]+' Dockerfile)
           echo "Current OpenVPN version: ${CURRENT_OVPN}"
 
           # Highest stable OpenVPN release
-          LATEST_OVPN=$(curl -sf "https://api.github.com/repos/OpenVPN/openvpn/releases?per_page=50" \
+          # with the workflow's token: see the note at the s6-overlay lookup below
+          LATEST_OVPN=$(curl -sf --retry 3 --retry-all-errors \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/OpenVPN/openvpn/releases?per_page=50" \
             | jq -r '.[] | select(.prerelease == false and .draft == false) | .tag_name | ltrimstr("v")' \
             | sort -rV | head -n 1)
 
@@ -896,8 +901,22 @@ jobs:
       - name: Get latest version for ${{ matrix.repository }}
         id: get-version
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=$(curl -Ls https://api.github.com/repos/${{ matrix.repository }}/tags | jq -r "first.name")
+          # Asked with the workflow's token: without one the request counts against the limit that all
+          # GitHub-hosted runners share by address, and GitHub then answers with an error object
+          # instead of the tag list (the job failed on that with "jq: Cannot index object with number").
+          # Only a plain version tag is accepted; the highest one wins.
+          TAG=$(curl -fsSL --retry 3 --retry-all-errors \
+                  -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${{ matrix.repository }}/tags?per_page=100" \
+                | jq -r 'if type == "array" then .[].name else empty end' \
+                | grep -E '^v[0-9]+(\.[0-9]+)+$' | sort -rV | head -n 1) || true
+          if [ -z "$TAG" ]; then
+            echo "::error::Could not read the latest version tag of ${{ matrix.repository }} from the GitHub API"
+            exit 1
+          fi
           PACKAGE_VERSION=${TAG:1}
           BRANCH_NAME="bot/update-$(echo '${{ matrix.repository }}' | sed 's/\//-/g')-${PACKAGE_VERSION}"
 
