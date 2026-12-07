@@ -17,7 +17,7 @@ This page describes the container's firewall behavior, kill switch, and network 
 
 ## Rule Precedence
 
-1. **Bootstrap-only (when VPN is down & before first connect):** Allow HTTPS only to the **NordVPN API IPs from `NORDVPNAPI_IP`** used by the image's bootstrap script.
+1. **API access (always):** Allow HTTPS only to the **NordVPN API IPs from `NORDVPNAPI_IP`**. This pinhole (plus a pinned host route out the uplink) is permanent, not bootstrap-only: it is what lets `vpn-reconnect` reach the API to select a new server when the tunnel is dead.
 2. **Exceptions:** If destination matches `NETWORK` (CIDR), allow (bypass/LAN), regardless of VPN state.
 3. **VPN path:** If VPN is **up** and traffic is not an exception, allow only via the VPN interface. Forwarded traffic from `FORWARD_FROM` follows the same rule.
 4. **Default-deny:** Otherwise, block.
