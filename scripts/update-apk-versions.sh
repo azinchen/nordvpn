@@ -22,8 +22,23 @@
 # package in one of the two forms above. A package line in any other form
 # (`name~version`, `name=${variable}`) is left alone.
 #
-# Usage: ./scripts/update-apk-versions.sh <path/to/Dockerfile>
-# If no argument is provided, it defaults to "Dockerfile" in the current directory.
+# Security fixes for packages that come with the base image (busybox, OpenSSL,
+# zlib, ...) are pinned in a section of their own inside a RUN step, so they
+# cost no extra layer:
+#     RUN echo "**** install security fix packages ****" && \
+#         apk --no-cache --no-progress add \
+#             busybox=1.38.0-r10 \
+#             && \
+#         echo "**** install mandatory packages ****" && \
+# The section is everything between that first echo line and the next
+# `echo "**** ..."` line. Its pins are kept current like any other. A new base
+# image already contains the fixes: with --drop-security-fixes the section is
+# emptied (the echo line stays) before the pins are refreshed. The workflow
+# that raises the Alpine version calls the script that way; the script itself
+# never changes the Alpine version, it works with the one in the Dockerfile.
+#
+# Usage: ./scripts/update-apk-versions.sh [--drop-security-fixes] <path/to/Dockerfile>
+# If no path is provided, it defaults to "Dockerfile" in the current directory.
 # Environment:
 #   APK_MIRROR  Alpine mirror. Default: https://dl-cdn.alpinelinux.org/alpine
 #   APK_ARCHES  Architectures to use instead of the mirror's list, space
@@ -31,7 +46,17 @@
 
 set -eu
 
-DOCKERFILE="${1:-Dockerfile}"
+DROP_SECURITY_FIXES=0
+DOCKERFILE=""
+for arg in "$@"; do
+    case "$arg" in
+        --drop-security-fixes) DROP_SECURITY_FIXES=1 ;;
+        -*) echo "Error: unknown option '$arg'"; exit 2 ;;
+        *)  if [ -n "$DOCKERFILE" ]; then echo "Error: more than one Dockerfile given"; exit 2; fi
+            DOCKERFILE="$arg" ;;
+    esac
+done
+DOCKERFILE="${DOCKERFILE:-Dockerfile}"
 APK_MIRROR="${APK_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}"
 
 if [ ! -f "$DOCKERFILE" ]; then
@@ -92,7 +117,37 @@ for arch in $APK_ARCHES; do
 done
 echo
 
-# --- 4. Rewrite the pin lines ---
+# --- 4. Empty the security fix sections (only with --drop-security-fixes) ---
+# Prints the Dockerfile without the lines between the "install security fix
+# packages" echo and the next `echo "**** ..."` line, and one line per removed
+# pin, "<pkg> TAB <pin>", to $WORK_DIR/removed. A section that runs to the end
+# of its RUN step takes the echo line's trailing `&& \` with it.
+: > "$WORK_DIR/removed"
+if [ "$DROP_SECURITY_FIXES" = 1 ]; then
+    awk -v removed="$WORK_DIR/removed" '
+    {
+        if (insec) {
+            if ($0 ~ /echo "\*\*\*\* /) { insec = 0; print held; held = ""; print; next }
+            line = $0
+            if (match(line, /^[ \t]+[a-z0-9][a-z0-9+._-]*[=~]/)) {
+                sub(/^[ \t]+/, "", line); sub(/[ \t]*(&&)?[ \t]*\\?[ \t]*$/, "", line)
+                pkg = line; sub(/[=~].*$/, "", pkg)
+                print pkg "\t" line >> removed
+            }
+            if ($0 !~ /\\[ \t]*$/) {
+                sub(/[ \t]*&&[ \t]*\\[ \t]*$/, "", held); print held; held = ""; insec = 0
+            }
+            next
+        }
+        if ($0 ~ /echo "\*\*\*\* install security fix packages \*\*\*\*"/ && $0 ~ /\\[ \t]*$/) { insec = 1; held = $0; next }
+        print
+    }
+    END { if (held != "") print held }' "$DOCKERFILE" > "$WORK_DIR/Dockerfile.in"
+else
+    cat "$DOCKERFILE" > "$WORK_DIR/Dockerfile.in"
+fi
+
+# --- 5. Rewrite the pin lines ---
 # awk reads the version table, then the Dockerfile. It prints the new
 # Dockerfile and writes one report line per package to $WORK_DIR/report:
 #   "U <pkg> TAB <old> TAB <new>"  updated      "S <pkg> TAB <why>"  skipped
@@ -172,14 +227,23 @@ FNR == NR { if (!(($1, $2) in ver)) ver[$1, $2] = $3; next }
     }
     if (line ~ /apk --no-cache --no-progress add/) inlist = 1
     print line
-}' "$WORK_DIR/versions" "$DOCKERFILE" > "$WORK_DIR/Dockerfile"
+}' "$WORK_DIR/versions" "$WORK_DIR/Dockerfile.in" > "$WORK_DIR/Dockerfile"
 
-# --- 5. Report and count ---
+# --- 6. Report and count ---
 UPDATED_PACKAGES=""
 TOTAL_PACKAGES=0
 UPDATED_COUNT=0
 MISSING_PACKAGES=""
 TAB=$(printf '\t')
+
+REMOVED_FIXES=""
+REMOVED_COUNT=0
+while IFS= read -r entry; do
+    echo "Removing security fix '${entry#*"$TAB"}': the new base image contains it"
+    REMOVED_COUNT=$((REMOVED_COUNT + 1))
+    REMOVED_FIXES="${REMOVED_FIXES:+$REMOVED_FIXES
+}- ${entry#*"$TAB"}"
+done < "$WORK_DIR/removed"
 
 while IFS= read -r entry; do
     kind=${entry%% *}
@@ -216,15 +280,19 @@ if [ "$TOTAL_PACKAGES" -eq 0 ]; then
     exit 1
 fi
 
-# --- 6. Write the Dockerfile ---
-if [ "$UPDATED_COUNT" -gt 0 ]; then
+# --- 7. Write the Dockerfile ---
+if ! cmp -s "$WORK_DIR/Dockerfile" "$DOCKERFILE"; then
     cat "$WORK_DIR/Dockerfile" > "$DOCKERFILE"
 fi
 
-# --- 7. Output summary ---
+# --- 8. Output summary ---
 echo "=== UPDATE SUMMARY ==="
 echo "Total packages checked: $TOTAL_PACKAGES"
 echo "Packages updated: $UPDATED_COUNT"
+if [ "$DROP_SECURITY_FIXES" = 1 ]; then
+    echo "Security fixes removed: $REMOVED_COUNT"
+    [ "$REMOVED_COUNT" -eq 0 ] || echo "$REMOVED_FIXES"
+fi
 
 if [ $UPDATED_COUNT -gt 0 ]; then
     echo "Updated packages:"
@@ -264,6 +332,10 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
         echo "total_packages=$TOTAL_PACKAGES"
         echo "updated_count=$UPDATED_COUNT"
+        echo "security_fixes_removed_count=$REMOVED_COUNT"
+        echo "security_fixes_removed<<EOF"
+        echo "${REMOVED_FIXES:-None}"
+        echo "EOF"
         echo "packages_missing<<EOF"
         echo "${MISSING_PACKAGES:-None}"
         echo "EOF"

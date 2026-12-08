@@ -60,7 +60,19 @@ To run it by hand (it needs `curl`, `tar` and `awk`):
 
 OpenVPN, Alpine and s6-overlay are pinned via the `ARG` / `FROM` / `ENV` lines above and bumped by CI. The Alpine bump waits for the platforms: Docker Hub gets a new `alpine` tag one architecture at a time, so the job reads `PLATFORMS` from `ci-build-deploy.yml` and moves to the highest newer tag that has an image for every one of them; until then the Dockerfile stays on the current version.
 
-Packages that come with the base image (`busybox`, OpenSSL's `libcrypto3`/`libssl3`, `zlib`) stay at the base image's versions until Alpine publishes a new one, so a security fix released in between does not reach the image on its own. Such a fix is pinned in the block between `# BEGIN base-fixes` and `# END base-fixes` in the Dockerfile. The update script keeps those pins current like any other. The Alpine bump PR deletes the whole block, because the new base image already contains the fixes; the block is added again by hand the next time a scan flags a base package.
+Packages that come with the base image (`busybox`, OpenSSL's `libcrypto3`/`libssl3`, `zlib`) stay at the base image's versions until Alpine publishes a new one, so a security fix released in between does not reach the image on its own. Such a fix is pinned in the **security fix section** of the final stage's `RUN` step: the lines between `echo "**** install security fix packages ****"` and the next `echo "**** ..."` line. It is part of the step that installs the other packages, so it adds no layer to the image.
+
+```dockerfile
+RUN echo "**** install security fix packages ****" && \
+    apk --no-cache --no-progress add \
+        busybox=1.38.0-r10 \
+        && \
+    echo "**** install mandatory packages ****" && \
+    apk --no-cache --no-progress add \
+        ...
+```
+
+The update script keeps those pins current like any other. A new base image already contains the fixes, so the Alpine bump calls the script with `--drop-security-fixes`: it empties the section (the `echo` line stays) and the removed pins are listed in the bump PR. The script never changes the Alpine version itself; it works with the one in the Dockerfile. A pin is added to the section by hand the next time a scan flags a base package that has a fixed version in the Alpine repository.
 
 The script has its own tests, `scripts/test-update-apk-versions.sh`: they build a small mirror in a temporary directory and run the updater against it. CI runs them when anything under `scripts/` changes.
 
