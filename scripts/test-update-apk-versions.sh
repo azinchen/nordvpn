@@ -119,6 +119,68 @@ printf 'FROM alpine:9.9.3\nRUN echo hello\n' > "$T/Dockerfile"
 out=$(sh "$UPDATER" "$T/Dockerfile" 2>&1); rc=$?
 [ "$rc" != 0 ] && ok "a Dockerfile without pinned packages is an error" || fail "a Dockerfile without pinned packages is an error"
 
+# --- 7. security fix sections: kept current, emptied only with --drop-security-fixes ---
+secfile() {
+    cat > "$T/Dockerfile" <<'D'
+ARG ALPINE_VERSION=9.9.1
+FROM alpine:${ALPINE_VERSION} AS build
+RUN echo "**** install security fix packages ****" && \
+    apk --no-cache --no-progress add \
+        same=1.0-r0
+FROM alpine:${ALPINE_VERSION}
+RUN echo "**** install security fix packages ****" && \
+    apk --no-cache --no-progress add \
+        same=1.0-r0 \
+        lag="$(case "$(apk --print-arch)" in armv7) echo 1.1.6-r1 ;; *) echo 1.1.7-r1 ;; esac)" \
+        && \
+    echo "**** install mandatory packages ****" && \
+    apk --no-cache --no-progress add \
+        comm=0.1-r0 \
+        && \
+    echo "**** cleanup ****"
+D
+}
+secfile
+out=$(sh "$UPDATER" "$T/Dockerfile" 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "a run without the option exits 0" || { fail "a run without the option exits 0 (rc=$rc)"; echo "$out" | tail -15; }
+has "$T/Dockerfile" '        same=2.0-r0 \' "a pin in the security fix section is kept current"
+has "$T/Dockerfile" '        same=2.0-r0' "a security fix section at the end of a RUN step is kept current"
+[ "$(grep -c 'apk --no-cache --no-progress add' "$T/Dockerfile")" = 3 ] && ok "without the option no section is removed" || fail "without the option no section is removed"
+
+secfile
+: > "$T/gh_output"
+out=$(GITHUB_OUTPUT="$T/gh_output" GITHUB_ENV="$T/gh_env" sh "$UPDATER" --drop-security-fixes "$T/Dockerfile" 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "a run with --drop-security-fixes exits 0" || { fail "a run with --drop-security-fixes exits 0 (rc=$rc)"; echo "$out" | tail -15; }
+cat > "$T/expected" <<'D'
+ARG ALPINE_VERSION=9.9.1
+FROM alpine:${ALPINE_VERSION} AS build
+RUN echo "**** install security fix packages ****"
+FROM alpine:${ALPINE_VERSION}
+RUN echo "**** install security fix packages ****" && \
+    echo "**** install mandatory packages ****" && \
+    apk --no-cache --no-progress add \
+        comm=0.2-r1 \
+        && \
+    echo "**** cleanup ****"
+D
+cmp -s "$T/Dockerfile" "$T/expected" && ok "the sections are emptied, the echo lines stay, the other pins are refreshed" || { fail "the sections are emptied, the echo lines stay, the other pins are refreshed"; diff "$T/expected" "$T/Dockerfile"; }
+for msg in "Removing security fix 'same=1.0-r0'" "Removing security fix 'lag=" "Security fixes removed: 3" "Total packages checked: 1"; do
+    case "$out" in *"$msg"*) ok "the report says: $msg" ;; *) fail "the report says: $msg"; echo "$out" | tail -25 ;; esac
+done
+has "$T/gh_output" 'security_fixes_removed_count=3' "the workflow output counts the removed security fixes"
+
+# --- 8. --drop-security-fixes with an empty section, and with none, changes nothing else ---
+cp "$T/Dockerfile" "$T/before"
+out=$(sh "$UPDATER" --drop-security-fixes "$T/Dockerfile" 2>&1); rc=$?
+[ "$rc" = 0 ] && cmp -s "$T/Dockerfile" "$T/before" && ok "an empty security fix section is left as it is" || { fail "an empty security fix section is left as it is (rc=$rc)"; diff "$T/before" "$T/Dockerfile"; }
+dockerfile; sh "$UPDATER" "$T/Dockerfile" >/dev/null 2>&1; cp "$T/Dockerfile" "$T/before"
+out=$(sh "$UPDATER" --drop-security-fixes "$T/Dockerfile" 2>&1); rc=$?
+[ "$rc" = 0 ] && cmp -s "$T/Dockerfile" "$T/before" && ok "a Dockerfile without the section is left as it is" || { fail "a Dockerfile without the section is left as it is (rc=$rc)"; diff "$T/before" "$T/Dockerfile"; }
+
+# --- 9. options ---
+out=$(sh "$UPDATER" --nonsense "$T/Dockerfile" 2>&1); rc=$?
+[ "$rc" = 2 ] && cmp -s "$T/Dockerfile" "$T/before" && ok "an unknown option is refused" || fail "an unknown option is refused (rc=$rc)"
+
 echo
 if [ "$FAILED" -gt 0 ]; then echo "$FAILED test(s) failed"; exit 1; fi
 echo "all tests passed"
