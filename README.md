@@ -158,7 +158,7 @@ Grouped by feature; every variable is one line here — the linked wiki pages ha
 | Variable | Default | Description |
 |---|---|---|
 | `NETWORK_DIAGNOSTIC_ENABLED` | `false` | Run the built-in network diagnostic after every connect. |
-| `NORDVPNAPI_IP` | `104.16.208.203;104.19.159.190` | IPs used for all NordVPN API access (no DNS involved); each also gets a host route out `eth0` so the API stays reachable with the tunnel down. |
+| `NORDVPNAPI_IP` | `104.16.208.203;104.19.159.190` | IPs used for all NordVPN API access (no DNS involved). The container's own API calls leave by `eth0`, so the API stays reachable while the tunnel is down; anything else sent to these IPs goes through the tunnel. |
 
 ## 📋 Runtime Requirements
 

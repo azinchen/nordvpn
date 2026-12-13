@@ -58,7 +58,8 @@ Sourced by every script. Provides:
 - `is_vpn_connected()` — Checks for tun0 interface
 - `is_mgmt_available()` — Checks whether the OpenVPN management port is listening
 - `to_bool()` — Normalizes boolean variables (`true`/`1` → `true`, anything else → `false`)
-- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`); no DNS dependency
+- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), from the uplink's address; no DNS dependency
+- `pin_api_rules()` / `unpin_api_rules()` — One policy routing rule per API IP (from the uplink's address, to the API IP) pointing at a table with only the uplink's routes: the container's own API calls leave by `eth0` whatever the tunnel does, nothing else does
 - `fetch_token_credentials()` — Fetches service credentials from the API using `TOKEN` and writes the auth file
 - `trim()` — Strips whitespace from list tokens (`;`/`,`-separated values)
 - `mgmt_cmd()` — Sends authenticated commands to OpenVPN management interface
@@ -233,7 +234,7 @@ The `init-firewall` service then:
 - Enables connection tracking (ESTABLISHED/RELATED)
 - Sets up MASQUERADE on the tun0 (VPN) interface
 - Creates a `VPN-SERVER` chain for temporary per-connection rules
-- Adds NordVPN API IP exceptions (TCP/443 only) from `NORDVPNAPI_IP`
+- Adds NordVPN API IP exceptions (TCP/443 out `eth0` only) from `NORDVPNAPI_IP`, and the policy routing rules (`pin_api_rules`) that take the container's own API calls out `eth0` — OpenVPN's `0.0.0.0/1` + `128.0.0.0/1` routes stay while the server behind `tun0` is dead, and without the rules `vpn-reconnect` could not reach the API to recover. Other traffic to the API IPs follows the tunnel
 - If `NETWORK` is set, adds static routes and bidirectional allow rules for those CIDRs
 - If `TTL_SET` / `TTL_INC` are set, adds the mangle rules that rewrite the TTL of traffic leaving via tun0 / arriving on eth0. Fatal on an invalid value; a rule the kernel refuses (no TTL target) is skipped with a warning. See [TTL Tuning](VPN-Gateway-Mode#ttl-tuning-ttl_set--ttl_inc)
 - If `FORWARD_FROM` is set, opens `FORWARD` for those CIDRs towards tun0 (plus the `ESTABLISHED,RELATED` return rule). Nothing else is forwarded, so with the tunnel down nothing leaks. See [VPN Gateway Mode](VPN-Gateway-Mode)
@@ -253,7 +254,7 @@ Items in `[brackets]` exist only when the corresponding variable is set.
 filter/INPUT:    ACCEPT lo → ACCEPT ESTABLISHED,RELATED → [NETWORK CIDRs in eth0]
                  → [GATEWAY_DNS=local: port 53 from FORWARD_FROM] → DROP
 filter/OUTPUT:   ACCEPT lo → ACCEPT ESTABLISHED,RELATED → ACCEPT out tun0
-                 → VPN-SERVER (udp/tcp out eth0) → [NORDVPNAPI_IP tcp/443]
+                 → VPN-SERVER (udp/tcp out eth0) → [NORDVPNAPI_IP tcp/443 out eth0]
                  → [NETWORK CIDRs out eth0] → DROP
 filter/FORWARD:  [FORWARD_FROM → tun0] → [tun0 → FORWARD_FROM ESTABLISHED,RELATED]
                  → [GATEWAY_DNS=forward: eth0 → eth0 hairpin to GATEWAY_DNS_SERVER] → DROP
