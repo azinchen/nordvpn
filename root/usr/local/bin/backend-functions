@@ -76,6 +76,45 @@ trim() {
     printf '%s' "$_t"
 }
 
+# The NordVPN API must be reachable before the tunnel exists and while the
+# server behind it is dead, when the tunnel's routes still take everything.
+# A host route for the API addresses would do that, but for everybody: an
+# application sharing the network would reach those addresses outside the
+# tunnel too, and a FORWARD_FROM client not at all. So only the image's own
+# calls leave by the uplink: nord_api_curl binds them to the uplink's address,
+# and pin_api_rules adds one policy rule per API address - from that address,
+# to the API address - pointing at a table that holds only the uplink's routes.
+# Everything else addressed to the API follows the normal routes into the
+# tunnel. Replies pass a strict reverse-path filter, because the same rule
+# answers the reverse lookup. Safe to call again: it replaces its own rules.
+api_table="200"      # below 256: BusyBox ip knows no larger table numbers
+api_rule_pref="100"
+wan_ip() {
+    ip -4 addr show dev "$wan_if" 2>/dev/null | awk '/inet / {sub(/\/.*/, "", $2); print $2; exit}'
+}
+unpin_api_rules() {
+    while ip -4 rule del pref "$api_rule_pref" 2>/dev/null; do :; done
+}
+pin_api_rules() {
+    unpin_api_rules
+    _src="$(wan_ip)"
+    _gw="$(ip -4 route show default dev "$wan_if" 2>/dev/null | awk '/default/ {print $3; exit}')"
+    [ -n "$_src" ] && [ -n "$_gw" ] || return 0     # no gateway: the API can only be on the uplink's own network
+    ip -4 route flush table "$api_table" 2>/dev/null || true
+    ip -4 route show dev "$wan_if" scope link 2>/dev/null | while read -r _net _rest; do
+        ip -4 route add "$_net" dev "$wan_if" table "$api_table" 2>/dev/null || true
+    done
+    ip -4 route add default via "$_gw" dev "$wan_if" table "$api_table" 2>/dev/null || return 1
+    _oldIFS="$IFS"; IFS=',;'; _rc=0
+    for _ip in $nordvpnapi_ip; do
+        _ip="$(trim "$_ip")"
+        [ -n "$_ip" ] || continue
+        ip -4 rule add pref "$api_rule_pref" from "$_src" to "$_ip" lookup "$api_table" 2>/dev/null || _rc=1
+    done
+    IFS="$_oldIFS"
+    return "$_rc"
+}
+
 # Query the NordVPN API via the predefined bootstrap IPs - the only endpoints
 # allowed through the default-deny firewall before the tunnel is up, so DNS is
 # deliberately not used. The default IPs are kept current by the maintenance
@@ -88,6 +127,10 @@ nord_api_curl()
     shift 2>/dev/null || true
 
     _rc=1
+    # bind the call to the uplink's address (see pin_api_rules); set before
+    # IFS changes, so the two words stay two arguments
+    _bind="$(wan_ip)"
+    [ -z "$_bind" ] || set -- --interface "$_bind" "$@"
     oldIFS="$IFS"; IFS=',;'
     for _ip in $nordvpnapi_ip; do
         _ip="$(trim "$_ip")"
