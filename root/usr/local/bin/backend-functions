@@ -115,6 +115,26 @@ pin_api_rules() {
     return "$_rc"
 }
 
+# The firewall's pinhole for the API is limited to one user (init-firewall, the
+# iptables owner match), and the API calls are made as that user: no other
+# process in the network namespace - an application sharing it runs with its
+# own users, root included - can use the pinhole, tunnel or no tunnel. Where the
+# kernel has no owner match the pinhole stays by address and port only;
+# $api_owner_file exists exactly when the limit is in place.
+api_uid="4431"
+api_owner_file="/run/xt/api-owner"
+api_as_user() {
+    if [ -f "$api_owner_file" ]; then
+        /command/s6-applyuidgid -u "$api_uid" -g "$api_uid" -G "" "$@"
+    else
+        "$@"
+    fi
+}
+# Let the API user read a file made for one call (the token's curl config).
+api_own() {
+    [ ! -f "$api_owner_file" ] || chown "$api_uid" "$1"
+}
+
 # Query the NordVPN API via the predefined bootstrap IPs - the only endpoints
 # allowed through the default-deny firewall before the tunnel is up, so DNS is
 # deliberately not used. The default IPs are kept current by the maintenance
@@ -136,7 +156,7 @@ nord_api_curl()
         _ip="$(trim "$_ip")"
         [ -n "$_ip" ] || continue
 
-        if curl -fsG --connect-timeout 10 --max-time 30 \
+        if api_as_user curl -fsG --connect-timeout 10 --max-time 30 \
                 --resolve "api.nordvpn.com:443:${_ip}" \
                 "https://api.nordvpn.com/${_path}" "$@"; then
             IFS="$oldIFS"
@@ -157,6 +177,7 @@ fetch_token_credentials() {
     [ -n "$token" ] || return 1
     _curlcfg="$(mktemp /run/xt/curl-auth.XXXXXX)" || return 1
     printf 'user = "token:%s"\n' "$token" > "$_curlcfg"
+    api_own "$_curlcfg"
     _creds="$(nord_api_curl "v1/users/services/credentials" -K "$_curlcfg")" || _creds=""
     rm -f "$_curlcfg"
     _u="$(printf '%s' "$_creds" | jq -r '.username // empty' 2>/dev/null || true)"

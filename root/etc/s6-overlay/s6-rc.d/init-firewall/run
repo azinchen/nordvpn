@@ -58,6 +58,19 @@ if [ -n "$docker_network" ]; then
     # NordVPN API bootstrap (TCP/443) by resolved IPs
     if [ -n "$nordvpnapi_ip" ]; then
         log "$SCRIPT_NAME" "Allowing NordVPN API access for IPs: ${nordvpnapi_ip}"
+        # Can the pinhole be limited to the API user? It takes a kernel with
+        # the owner match and a user namespace that has the user.
+        mkdir -p /run/xt
+        rm -f "$api_owner_file"
+        api_owner=no
+        if /command/s6-applyuidgid -u "$api_uid" -g "$api_uid" -G "" true 2>/dev/null &&
+           ${IPT} -A OUTPUT -o "$wan_if" -d 192.0.2.1 -p tcp --dport 443 -m owner --uid-owner "$api_uid" -j ACCEPT 2>/dev/null; then
+            ${IPT} -D OUTPUT -o "$wan_if" -d 192.0.2.1 -p tcp --dport 443 -m owner --uid-owner "$api_uid" -j ACCEPT 2>/dev/null || true
+            api_owner=yes
+            : > "$api_owner_file"
+        else
+            log_warning "$SCRIPT_NAME" "Warning: the API pinhole cannot be limited to the image's own calls (no owner match in the kernel, or no user ${api_uid}) - while no tunnel exists, anything in this network namespace can reach the API addresses on TCP/443"
+        fi
         oldIFS="$IFS"; IFS=',;'
         for ip in $nordvpnapi_ip; do
             ip="$(trim "$ip")"
@@ -65,7 +78,12 @@ if [ -n "$docker_network" ]; then
             # Only out the uplink, and no host route: the image's own API
             # calls are taken there by policy rules (pin_api_rules), everything
             # else addressed to these addresses goes through the tunnel.
-            run4 -A OUTPUT -o "$wan_if" -d "$ip" -p tcp --dport 443 -j ACCEPT
+            # And only for the user the API calls are made as (api_as_user).
+            if [ "$api_owner" = yes ]; then
+                run4 -A OUTPUT -o "$wan_if" -d "$ip" -p tcp --dport 443 -m owner --uid-owner "$api_uid" -j ACCEPT
+            else
+                run4 -A OUTPUT -o "$wan_if" -d "$ip" -p tcp --dport 443 -j ACCEPT
+            fi
         done
         IFS="$oldIFS"
         pin_api_rules || log_warning "$SCRIPT_NAME" "Warning: could not add the policy rules for the NordVPN API - while a VPN server is dead the API cannot be reached"

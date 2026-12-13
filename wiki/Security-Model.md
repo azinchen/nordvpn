@@ -17,7 +17,7 @@ This page describes the container's firewall behavior, kill switch, and network 
 
 ## Rule Precedence
 
-1. **API access (always):** Allow HTTPS only to the **NordVPN API IPs from `NORDVPNAPI_IP`**. This pinhole is permanent, not bootstrap-only: it is what lets `vpn-reconnect` reach the API to select a new server when the tunnel is dead. Only the container's own API calls use it: they are sent from the uplink's address, and a policy routing rule takes exactly that traffic out the uplink. Everything else addressed to those IPs — an application sharing the container's network, a `FORWARD_FROM` client — is routed through the tunnel like any other traffic, so a service that happens to share an address with the API is not reached outside the VPN.
+1. **API access (always):** Allow HTTPS only to the **NordVPN API IPs from `NORDVPNAPI_IP`**. This pinhole is permanent, not bootstrap-only: it is what lets `vpn-reconnect` reach the API to select a new server when the tunnel is dead. Only the container's own API calls use it: the firewall rule matches the dedicated user they are made as, they are sent from the uplink's address, and a policy routing rule takes exactly that traffic out the uplink. Everything else addressed to those IPs — an application sharing the container's network, a `FORWARD_FROM` client — is routed through the tunnel like any other traffic, so a service that happens to share an address with the API is not reached outside the VPN.
 2. **Exceptions:** If destination matches `NETWORK` (CIDR), allow (bypass/LAN), regardless of VPN state.
 3. **VPN path:** If VPN is **up** and traffic is not an exception, allow only via the VPN interface. Forwarded traffic from `FORWARD_FROM` follows the same rule.
 4. **Default-deny:** Otherwise, block.
@@ -28,7 +28,7 @@ The exact chain layout, and how the rules are built in stages, is in [Architectu
 
 ### Kill Switch Limitations
 
-The API pinhole is by address and port: while **no tunnel interface exists** (before the first connect, or after the VPN process has exited), TCP/443 to the `NORDVPNAPI_IP` addresses is allowed out the uplink for any process in the container's network namespace. With a tunnel interface present — also one whose server no longer answers — such traffic is routed into the tunnel.
+The API pinhole is limited to the user the container's own API calls are made as (the iptables `owner` match), so no other process in the network namespace can use it, with or without a tunnel. On a kernel without the `owner` match the pinhole is by address and port only, and the log says so at startup: there, while **no tunnel interface exists** (before the first connect, or after the VPN process has exited), TCP/443 to the `NORDVPNAPI_IP` addresses is allowed out the uplink for any process in the container's network namespace.
 
 Because `NETWORK` remains open when the VPN is down, this is **not a strict kill switch** if you include broad CIDRs. Keep `NETWORK` as narrow as possible (e.g., just your LAN / management subnets).
 

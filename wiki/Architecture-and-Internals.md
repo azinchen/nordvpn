@@ -58,7 +58,7 @@ Sourced by every script. Provides:
 - `is_vpn_connected()` — Checks for tun0 interface
 - `is_mgmt_available()` — Checks whether the OpenVPN management port is listening
 - `to_bool()` — Normalizes boolean variables (`true`/`1` → `true`, anything else → `false`)
-- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), from the uplink's address; no DNS dependency
+- `nord_api_curl()` — Queries the NordVPN API via the bootstrap IPs (`NORDVPNAPI_IP`), as a dedicated user (UID 4431, the only one the API pinhole accepts) and from the uplink's address; no DNS dependency
 - `pin_api_rules()` / `unpin_api_rules()` — One policy routing rule per API IP (from the uplink's address, to the API IP) pointing at a table with only the uplink's routes: the container's own API calls leave by `eth0` whatever the tunnel does, nothing else does
 - `fetch_token_credentials()` — Fetches service credentials from the API using `TOKEN` and writes the auth file
 - `trim()` — Strips whitespace from list tokens (`;`/`,`-separated values)
@@ -254,7 +254,7 @@ Items in `[brackets]` exist only when the corresponding variable is set.
 filter/INPUT:    ACCEPT lo → ACCEPT ESTABLISHED,RELATED → [NETWORK CIDRs in eth0]
                  → [GATEWAY_DNS=local: port 53 from FORWARD_FROM] → DROP
 filter/OUTPUT:   ACCEPT lo → ACCEPT ESTABLISHED,RELATED → ACCEPT out tun0
-                 → VPN-SERVER (udp/tcp out eth0) → [NORDVPNAPI_IP tcp/443 out eth0]
+                 → VPN-SERVER (udp/tcp out eth0) → [NORDVPNAPI_IP tcp/443 out eth0, API user only]
                  → [NETWORK CIDRs out eth0] → DROP
 filter/FORWARD:  [FORWARD_FROM → tun0] → [tun0 → FORWARD_FROM ESTABLISHED,RELATED]
                  → [GATEWAY_DNS=forward: eth0 → eth0 hairpin to GATEWAY_DNS_SERVER] → DROP
