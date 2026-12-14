@@ -9,6 +9,10 @@ name: CI - Live Tests
 # nothing and succeeds. The tests live in the repository "<this repository>-tests"; the
 # test server is asked for it by that name.
 #
+# By hand ("Run workflow"): any branch or tag, with a choice of suite and platform. Such a run
+# reports as live-tests/manual-<platform> on the commit, beside the regular results, and opens
+# one issue here when it fails.
+#
 # Pull requests from forks are not tested automatically. Keep the trigger as
 # `pull_request`; with `pull_request_target` code from a fork would run with the secrets.
 
@@ -17,18 +21,35 @@ on:
     branches: [ main ]
   pull_request:
     types: [ opened, synchronize, reopened ]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag to test
+        type: string
+        required: true
+        default: main
+      suite:
+        description: "What to run (default: everything on ubuntu, the host-dependent tests elsewhere)"
+        type: choice
+        options: [ default, full, smoke, platform ]
+        default: default
+      platform:
+        description: Where to run
+        type: choice
+        options: [ all, ubuntu, fedora, kernel44 ]
+        default: all
 
 permissions: {}
 
 concurrency:
-  group: live-tests-${{ github.event.pull_request.number || github.sha }}
+  group: live-tests-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
   trigger:
     name: 🧪 Request live tests
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       - name: Ask the test server to test this commit
@@ -41,10 +62,34 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           BRANCH: ${{ github.ref_name }}
           HEAD_REF: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          MANUAL_REF: ${{ inputs.ref }}
+          MANUAL_SUITE: ${{ inputs.suite }}
+          MANUAL_PLATFORM: ${{ inputs.platform }}
         run: |
           if [ -z "$WOODPECKER_URL" ] || [ -z "$WOODPECKER_TOKEN" ]; then
             echo "::notice::Live tests are not set up here (no Woodpecker secrets); nothing started."
             exit 0
+          fi
+          extra='{}'
+          if [ -n "$MANUAL" ]; then
+            # the inputs are text typed by a person: nothing but a plain ref name goes any further
+            case "$MANUAL_REF" in
+              ''|-*|*[!A-Za-z0-9._/-]*|*..*) echo "::error::'$MANUAL_REF' is not a branch or tag name."; exit 1;;
+            esac
+            case "$MANUAL_SUITE" in default|full|smoke|platform) ;; *) echo "::error::Unknown suite."; exit 1;; esac
+            case "$MANUAL_PLATFORM" in all|ubuntu|fedora|kernel44) ;; *) echo "::error::Unknown platform."; exit 1;; esac
+            SHA=$(curl -fs -m 30 --retry 2 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$MANUAL_REF" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.sha") || SHA=
+            case "$SHA" in
+              ''|*[!0-9a-f]*) echo "::error::No branch or tag '$MANUAL_REF' was found."; exit 1;;
+            esac
+            extra=$(jq -cn --arg ref "$MANUAL_REF" --arg suite "$MANUAL_SUITE" --arg only "$MANUAL_PLATFORM" \
+              '{MANUAL: "1", SRC_REF: $ref}
+               + (if $suite == "default" then {} else {SUITE: $suite} end)
+               + (if $only == "all" then {} else {ONLY: $only} end)')
+            PR=
           fi
           # The test server knows the tests repository by a number: ask for it by name.
           # -s without -S, here and below: curl's own error text would name the server, and this log is public
@@ -55,24 +100,49 @@ jobs:
               echo "::warning::The live test server does not know the tests of this repository; $SHA was not tested."
               exit 0;;
           esac
+          # Asked by hand twice with the same choices: the run that is waiting or running is enough.
+          # Compared by commit, so a branch that has moved since is tested again. A list that cannot
+          # be read stops nothing: better a second run than none.
+          if [ -n "$MANUAL" ]; then
+            same=$(curl -fs -m 30 "$WOODPECKER_URL/api/repos/$repo/pipelines?perPage=50" \
+              -H "Authorization: Bearer $WOODPECKER_TOKEN" |
+              jq -r --arg sha "$SHA" --argjson extra "$extra" \
+                '[.[] | select((.status == "pending" or .status == "running")
+                               and (.variables // {} | del(.SRC_REF)) == ({SRC_SHA: $sha} + $extra | del(.SRC_REF)))
+                      | .number][0] // empty' 2>/dev/null) || same=
+            case "$same" in
+              ''|*[!0-9]*) ;;
+              *) echo "::notice::The same tests of '$MANUAL_REF' (${SHA:0:7}: suite $MANUAL_SUITE, platform $MANUAL_PLATFORM) are already waiting or running; nothing new started."
+                 exit 0;;
+            esac
+          fi
           # the name the run gets on the test server: what is tested, in one line
-          if [ -n "$PR" ]; then
+          if [ -n "$MANUAL" ]; then
+            title="by hand: $MANUAL_REF, suite $MANUAL_SUITE, platform $MANUAL_PLATFORM (${SHA:0:7})"
+          elif [ -n "$PR" ]; then
             title="PR #$PR $PR_TITLE (${SHA:0:7})"
           else
             title="$BRANCH: $(printf '%s' "$COMMIT_MESSAGE" | head -n 1) (${SHA:0:7})"
           fi
           # jq builds the request, so titles with quotes or other special characters stay plain text
           request() {
-            jq -cn --arg branch "$1" --arg sha "$SHA" --arg pr "$PR" --arg title "$title" \
+            jq -cn --arg branch "$1" --arg sha "$SHA" --arg pr "$PR" --arg title "$title" --argjson extra "$extra" \
               '{branch: $branch, message: $title[0:120],
-                variables: ({SRC_SHA: $sha} + (if $pr == "" then {} else {SRC_PR: $pr} end))}' |
+                variables: ({SRC_SHA: $sha} + (if $pr == "" then {} else {SRC_PR: $pr} end) + $extra)}' |
             curl -fs -m 30 "${@:2}" -X POST "$WOODPECKER_URL/api/repos/$repo/pipelines" \
               -H "Authorization: Bearer $WOODPECKER_TOKEN" -H "Content-Type: application/json" \
               -d @- -o /dev/null
           }
           # Tests written for a pull request live on a branch of the same name in the tests repo
           # until both are merged. Use that branch when it exists (the server refuses an unknown one).
-          if [ -n "$PR" ] && [ "$HEAD_REF" != main ] && request "$HEAD_REF"; then
+          [ -z "$MANUAL" ] || HEAD_REF="$MANUAL_REF"
+          if [ -n "$MANUAL" ] && [ "$HEAD_REF" != main ] && request "$HEAD_REF"; then
+            echo "Live tests started for '$MANUAL_REF' ($SHA) with the tests branch '$HEAD_REF'; the results arrive as the commit statuses live-tests/manual-<platform>, and as an issue if a test fails."
+          elif [ -n "$MANUAL" ] && request main --retry 2; then
+            echo "Live tests started for '$MANUAL_REF' ($SHA); the results arrive as the commit statuses live-tests/manual-<platform>, and as an issue if a test fails."
+          elif [ -n "$MANUAL" ]; then
+            echo "::error::The live test server did not accept the request; '$MANUAL_REF' was not tested."; exit 1
+          elif [ -n "$PR" ] && [ "$HEAD_REF" != main ] && request "$HEAD_REF"; then
             echo "Live tests started for $SHA with the tests branch '$HEAD_REF'; the results arrive as the commit statuses live-tests/<platform>."
           elif request main --retry 2; then
             echo "Live tests started for $SHA; the results arrive as the commit statuses live-tests/<platform>."
