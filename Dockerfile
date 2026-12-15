@@ -59,7 +59,7 @@ RUN echo "**** install build dependencies ****" && \
         autoconf=2.73-r0 \
         automake=1.18.1-r1 \
         build-base=0.5-r4 \
-        curl=8.23.0-r0 \
+        curl=8.24.0-r0 \
         libcap-ng-dev=0.9.6-r0 \
         linux-headers=7.2.1-r0 \
         libnl3-dev=3.12.0-r0 \
@@ -153,7 +153,7 @@ RUN echo "**** install security fix packages ****" && \
     echo "**** install mandatory packages ****" && \
     echo "Target platform: ${TARGETPLATFORM}" && \
     apk --no-cache --no-progress add \
-        curl=8.23.0-r0 \
+        curl=8.24.0-r0 \
         iptables=1.8.13-r0 \
         iptables-legacy=1.8.13-r0 \
         jq=1.8.2-r0 \
