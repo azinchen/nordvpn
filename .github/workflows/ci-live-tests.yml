@@ -100,22 +100,8 @@ jobs:
               echo "::warning::The live test server does not know the tests of this repository; $SHA was not tested."
               exit 0;;
           esac
-          # Asked by hand twice with the same choices: the run that is waiting or running is enough.
-          # Compared by commit, so a branch that has moved since is tested again. A list that cannot
-          # be read stops nothing: better a second run than none.
-          if [ -n "$MANUAL" ]; then
-            same=$(curl -fs -m 30 "$WOODPECKER_URL/api/repos/$repo/pipelines?perPage=50" \
-              -H "Authorization: Bearer $WOODPECKER_TOKEN" |
-              jq -r --arg sha "$SHA" --argjson extra "$extra" \
-                '[.[] | select((.status == "pending" or .status == "running")
-                               and (.variables // {} | del(.SRC_REF)) == ({SRC_SHA: $sha} + $extra | del(.SRC_REF)))
-                      | .number][0] // empty' 2>/dev/null) || same=
-            case "$same" in
-              ''|*[!0-9]*) ;;
-              *) echo "::notice::The same tests of '$MANUAL_REF' (${SHA:0:7}: suite $MANUAL_SUITE, platform $MANUAL_PLATFORM) are already waiting or running; nothing new started."
-                 exit 0;;
-            esac
-          fi
+          # Asked by hand twice with the same choices: the test server keeps one request per choice.
+          # The same commit again is dropped there; a newer commit of the branch replaces the older request.
           # the name the run gets on the test server: what is tested, in one line
           if [ -n "$MANUAL" ]; then
             title="by hand: $MANUAL_REF, suite $MANUAL_SUITE, platform $MANUAL_PLATFORM (${SHA:0:7})"
