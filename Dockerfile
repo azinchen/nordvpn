@@ -157,8 +157,8 @@ RUN echo "**** install security fix packages ****" && \
         iptables=1.8.13-r0 \
         iptables-legacy=1.8.13-r0 \
         jq=1.8.2-r0 \
-        shadow=4.20.4-r1 \
-        shadow-login=4.20.4-r1 \
+        shadow=4.20.5-r0 \
+        shadow-login=4.20.5-r0 \
         libcap-ng=0.9.6-r0 \
         libnl3=3.12.0-r0 \
         lz4-libs=1.10.0-r1 \
