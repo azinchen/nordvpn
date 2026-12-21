@@ -3,7 +3,7 @@ ARG IMAGE_VERSION=N/A
 ARG BUILD_DATE=N/A
 
 # s6 overlay builder
-FROM alpine:3.25.0 AS s6-builder
+FROM alpine:3.25.1 AS s6-builder
 
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -48,7 +48,7 @@ RUN echo "**** install security fix packages ****" && \
     tar -C /s6/ -Jxpf /tmp/s6-overlay-symlinks-arch.tar.xz
 
 # OpenVPN builder
-FROM alpine:3.25.0 AS openvpn-builder
+FROM alpine:3.25.1 AS openvpn-builder
 
 ARG OPENVPN_VERSION
 
@@ -89,7 +89,7 @@ RUN echo "**** install build dependencies ****" && \
     cp src/openvpn/openvpn /tmp/openvpn-binary
 
 # rootfs builder
-FROM alpine:3.25.0 AS rootfs-builder
+FROM alpine:3.25.1 AS rootfs-builder
 
 ARG IMAGE_VERSION
 ARG BUILD_DATE
@@ -130,7 +130,7 @@ COPY --from=s6-builder /s6/ /rootfs/
 COPY --from=openvpn-builder /tmp/openvpn-binary /rootfs/usr/sbin/openvpn
 
 # Main image
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 
 ARG TARGETPLATFORM
 ARG OPENVPN_VERSION
@@ -157,8 +157,8 @@ RUN echo "**** install security fix packages ****" && \
         iptables=1.8.13-r0 \
         iptables-legacy=1.8.13-r0 \
         jq=1.8.2-r0 \
-        shadow=4.20.4-r1 \
-        shadow-login=4.20.4-r1 \
+        shadow=4.20.5-r0 \
+        shadow-login=4.20.5-r0 \
         libcap-ng=0.9.6-r0 \
         libnl3=3.12.0-r0 \
         lz4-libs=1.10.0-r1 \
