@@ -140,6 +140,9 @@ jobs:
           build-args: |
             IMAGE_VERSION=${{ steps.git.outputs.image_tag }}
             BUILD_DATE=${{ steps.git.outputs.build_date }}
+          # the commit the image was built from, so that an image can be traced back to its source
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ghcr.io/${{ github.repository }}:${{ steps.git.outputs.image_tag }}
 
@@ -155,6 +158,9 @@ jobs:
           build-args: |
             IMAGE_VERSION=${{ steps.git.outputs.image_tag }}
             BUILD_DATE=${{ steps.git.outputs.build_date }}
+          # the commit the image was built from, so that an image can be traced back to its source
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ${{ github.repository }}:${{ steps.git.outputs.image_tag }}
             ghcr.io/${{ github.repository }}:${{ steps.git.outputs.image_tag }}
