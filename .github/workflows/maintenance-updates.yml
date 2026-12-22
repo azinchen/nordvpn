@@ -249,7 +249,7 @@ jobs:
 
       - name: Create Pull Request for ${{ matrix.file.path }}
         if: steps.update-file.outputs.has_changes == 'true'
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-${{ matrix.file.name }}-md
@@ -396,7 +396,7 @@ jobs:
           echo "EOF" >> $GITHUB_OUTPUT
 
       - name: Create Pull Request for countries.json
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-countries-json
@@ -487,7 +487,7 @@ jobs:
           echo "EOF" >> $GITHUB_OUTPUT
 
       - name: Create Pull Request for groups.json
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-groups-json
@@ -581,7 +581,7 @@ jobs:
           echo "EOF" >> $GITHUB_OUTPUT
 
       - name: Create Pull Request for technologies.json
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-technologies-json
@@ -662,7 +662,7 @@ jobs:
           echo "update_date=${UPDATE_DATE}" >> $GITHUB_ENV
 
       - name: Create Pull Request for template.ovpn
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-openvpn-template
@@ -763,7 +763,7 @@ jobs:
 
       - name: Create Pull Request for OpenVPN update
         if: steps.check-update.outputs.has_update == 'true'
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-openvpn
@@ -818,7 +818,7 @@ jobs:
           echo "update_date=${UPDATE_DATE}" >> $GITHUB_ENV
 
       - name: Create Pull Request for NordVPN's API addresses
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-nordvpn-api-ips
@@ -861,7 +861,7 @@ jobs:
           echo "update_date=${UPDATE_DATE}" >> $GITHUB_OUTPUT
 
       - name: Create Pull Request for APK updates
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-apk-packages
@@ -934,7 +934,7 @@ jobs:
           sed -i "/.*${ESCAPED_SEARCH}.*/{n;s/.*/ENV PACKAGEVERSION=\"${{ env.package_version }}\"/}" Dockerfile
 
       - name: Create Pull Request for ${{ matrix.repository }}
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/${{ env.branch_name }}
@@ -1060,7 +1060,7 @@ jobs:
 
       - name: Create Pull Request for Alpine bump
         if: steps.update-dockerfile.outputs.updated == 'true'
-        uses: peter-evans/create-pull-request@v8.1.3
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.PR_PAT }}
           branch: bot/update-alpine
